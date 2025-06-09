@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StoryBlocks™ — Register</title>
+  <style>
+    body { background:#0f0f0f; color:#fff; font-family:'Courier New', Courier, monospace; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; margin:0; }
+    form { display:flex; flex-direction:column; width:300px; }
+    input { margin-bottom:1rem; padding:0.5rem; font-size:1rem; }
+    button { padding:0.5rem; font-size:1rem; cursor:pointer; }
+    a{ color:#00ffd5; }
+  </style>
+</head>
+<body>
+  <h2>Register</h2>
+  <form id="reg-form">
+    <input type="email" id="email" placeholder="Email" required />
+    <input type="password" id="password" placeholder="Password" required />
+    <button type="submit">Register</button>
+  </form>
+  <div id="msg"></div>
+  <form id="verify-form" style="display:none; margin-top:1rem;">
+    <input type="text" id="code" placeholder="Verification Code" required />
+    <button type="submit">Verify</button>
+  </form>
+  <p>Have an account? <a href="/login.html">Login</a></p>
+  <script>
+    document.getElementById('reg-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const res = await fetch('/api/register', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ username: email, password })
+      });
+      const data = await res.json();
+      document.getElementById('msg').textContent = data.message || data.error;
+      if(res.ok){
+        document.getElementById('verify-form').style.display='flex';
+      }
+    });
+    document.getElementById('verify-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const code = document.getElementById('code').value;
+      const res = await fetch('/api/verify', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ username: email, code })
+      });
+      const data = await res.json();
+      document.getElementById('msg').textContent = data.message || data.error;
+    });
+  </script>
+</body>
+</html>
