@@ -1,5 +1,7 @@
 
-require('./server');
+if (process.env.NODE_ENV !== 'test') {
+  require('./server');
+}
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
@@ -355,5 +357,9 @@ app.post('/api/blocks/:id/continue', authMiddleware, async (req,res)=>{
   res.status(201).json(newBlock);
 });
 
-app.listen(PORT, () => console.log(`Server on port ${PORT}`));
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`Server on port ${PORT}`));
+}
+
+module.exports = app;
 
