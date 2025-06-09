@@ -298,7 +298,12 @@ app.post('/api/blocks/:id/generate', authMiddleware, async (req,res)=>{
     return res.status(403).json({ error: 'out of credits' });
   }
   try {
-    const content = await llm.generateBlock(req.body || {});
+  try {
+    let content = await llm.generateBlock(req.body || {});
+    if (content) {
+      content = content.replace(/[—–]/g, '');
+    }
+
     await run('UPDATE blocks SET content=? WHERE id=?', [content, req.params.id]);
     await useCredit(req.user.id);
     const block = await get('SELECT * FROM blocks WHERE id=?', [req.params.id]);

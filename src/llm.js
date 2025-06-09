@@ -29,7 +29,16 @@ async function generateBlock(params) {
   let prompt = `You are writing a story titled "${title}". Genre: ${genre}.`;
   if (writing_style) prompt += ` Writing style: ${writing_style}.`;
   if (plot_summary) prompt += ` Plot summary: ${plot_summary}.`;
-  if (perspective) prompt += ` Narrative perspective: ${perspective}.`;
+  if (perspective) {
+    if (perspective === 'second') {
+      prompt += ' Write from the second-person perspective using "you".';
+    } else if (perspective === 'first') {
+      prompt += ' Write from the first-person perspective using "I".';
+    } else {
+      prompt += ' Write from the third-person perspective.';
+    }
+  }
+
   if (previous_content) prompt += `\nContext from previous blocks: ${previous_content}`;
   prompt += `\nWrite approximately ${pages_per_block} page(s) continuing the story.`;
   let content = await sendChat([{ role: 'user', content: prompt }]);

@@ -15,6 +15,9 @@ The project demonstrates how AI generation can power choose-your-own-adventure e
 - LLM integration via OpenRouter with optional local fallback
 - Pages per block selectable from 1–10; generation retries if output is too short
 
+- Export stories to text or HTML including only your chosen branches
+
+
 ## Setup
 
 1. Install dependencies:

@@ -468,24 +468,8 @@ async function editBlock(blockId, currentContent) {
     });
     const saveButton = document.getElementById('save-block');
     saveButton.setAttribute('data-block-id', blockId);
-    saveButton.addEventListener('click', async function() {
-      const blockIdToSave = this.getAttribute('data-block-id');
-      const newTitle = document.getElementById('block-title-editor').value;
-      const newContent = document.getElementById('block-content-editor').value;
-      const regen = document.getElementById('regen-choices').checked;
-      const container = document.getElementById('edit-modal-container');
-      if (container) document.body.removeChild(container);
-      try {
-        const result = await EditorAPI.updateBlock(blockIdToSave, { title: newTitle, content: newContent || '' });
-        await loadBlocks(selectedStoryId, true);
-        if (regen) {
-          await generateChoices(blockIdToSave);
-        }
-        notify('Block updated successfully');
-      } catch (error) {
-        notify('Failed to update block: ' + error.message);
-      }
-    });
+
+    // saveButton click handler defined in global delegation
   } catch (e) {
     notify('Failed to update block: ' + e.message);
   }
@@ -503,6 +487,9 @@ async function deleteBlock(blockId) {
       blockElement.parentNode.removeChild(blockElement);
     }
     await loadBlocks(selectedStoryId, true);
+
+    await loadStories(selectedStoryId);
+
     notify('Block deleted successfully');
   } catch (e) {
     notify('Failed to delete block: ' + e.message);
@@ -548,6 +535,9 @@ async function continueFromChoice(blockId, choiceId) {
     notify('Creating continuation from choice...');
     await EditorAPI.continueFromChoice(blockId, { choice_id: choiceId });
     await loadBlocks(selectedStoryId, true);
+
+    await loadStories(selectedStoryId);
+
     notify('Story continued successfully');
   } catch (e) {
     notify('Failed to continue story: ' + e.message);
@@ -555,9 +545,28 @@ async function continueFromChoice(blockId, choiceId) {
 }
 async function createBlock(storyId) {
   try {
-    await EditorAPI.createBlock(storyId, { content: '', position: 9999 });
+
+    const existingBlocks = await EditorAPI.getStoryBlocks(storyId);
+    const blocks = existingBlocks.blocks || existingBlocks;
+    let highestNumber = 0;
+    if (blocks && blocks.length > 0) {
+      blocks.forEach(b => {
+        if (b.title) {
+          const m = b.title.match(/Block (\d+)/);
+          if (m && m[1]) {
+            const num = parseInt(m[1], 10);
+            if (!isNaN(num) && num > highestNumber) highestNumber = num;
+          }
+        }
+      });
+    }
+    const nextNumber = highestNumber + 1;
+    const blockTitle = `Block ${String(nextNumber).padStart(2, '0')}`;
+    await EditorAPI.createBlock(storyId, { title: blockTitle, content: '', position: null });
     await loadBlocks(storyId, true);
-    notify('New block created');
+    await loadStories(storyId);
+    notify(`${blockTitle} added`);
+
   } catch (e) {
     notify('Failed to create block: ' + e.message);
   }
@@ -567,6 +576,8 @@ async function clearAllBlocks(storyId) {
     notify('Clearing all blocks...');
     await EditorAPI.clearStoryBlocks(storyId);
     await loadBlocks(storyId, false);
+    await loadStories(storyId);
+
     notify('All blocks have been removed');
   } catch (e) {
     notify('Failed to clear blocks: ' + e.message);
@@ -670,11 +681,12 @@ async function exportStory(format) {
           content += `--- Block ${index + 1} ---\n\n`;
           content += `${block.content}\n\n`;
           if (block.choices && block.choices.length > 0) {
-            content += `Choices:\n`;
-            block.choices.forEach((choice, cIndex) => {
-              content += `${cIndex + 1}. ${choice.choice_text}\n`;
-            });
-            content += '\n';
+
+            const sel = block.choices.find(c => c.selected);
+            if (sel) {
+              content += `Choice: ${sel.choice_text}\n\n`;
+            }
+
           }
         }
       });
@@ -686,11 +698,12 @@ async function exportStory(format) {
         if (block.content) {
           content += `<div class="block"><h2>Block ${index + 1}</h2><div class="content">${block.content.replace(/\n/g, '<br>')}</div>`;
           if (block.choices && block.choices.length > 0) {
-            content += `<div class="choices"><h3>Choices:</h3>`;
-            block.choices.forEach((choice, cIndex) => {
-              content += `<div class="choice">${choice.choice_text}</div>`;
-            });
-            content += `</div>`;
+
+            const sel = block.choices.find(c => c.selected);
+            if (sel) {
+              content += `<div class="choices"><h3>Choice:</h3><div class="choice">${sel.choice_text}</div></div>`;
+            }
+
           }
           content += `</div>`;
         }
