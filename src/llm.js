@@ -38,6 +38,7 @@ async function generateBlock(params) {
       prompt += ' Write from the third-person perspective.';
     }
   }
+
   if (previous_content) prompt += `\nContext from previous blocks: ${previous_content}`;
   prompt += `\nWrite approximately ${pages_per_block} page(s) continuing the story.`;
   let content = await sendChat([{ role: 'user', content: prompt }]);
