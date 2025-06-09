@@ -40,6 +40,19 @@ Authenticated clients can query `/api/user/storage` for current block usage and 
 
 Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in your `.env` file to enable LLM generation. The `/api/blocks/:id/generate` and `/api/blocks/:id/choices` routes contact OpenRouter to produce content and choices. The server checks generated length (roughly 200 words per page) and requests the LLM to expand if needed.
 
+### Running in test mode
+
+For quick testing you can start the server without permanently storing your
+OpenRouter API key. Execute:
+
+```bash
+./test_server.sh
+```
+
+The script loads variables from `.env` (if present), then prompts for the API
+key and launches the server with `NODE_ENV=test`. The key is passed only to the
+running process and never written to disk.
+
 ## API overview
 
 ### Stories
