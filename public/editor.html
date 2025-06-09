@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StoryBlocks™ Editor</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="css/editor.css" rel="stylesheet">
+    <link href="css/notifications.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" integrity="sha512-1ycn6IcaQQ40/MKBW2W4Rhis/DbILU74C1vSrLJxCq57o941Ym01SwNsOMqvEBFlcgUa6xLiPY/NS5R+E6ztJQ==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="/js/auth-helper.js"></script>
+    <script src="/js/editor-api.js"></script>
+    <script src="/js/notifications.js"></script>
+</head>
+<body class="bg-gray-900">
+    <div id="editor-container" class="flex h-screen bg-gray-900 text-white">
+      <aside id="sidebar" class="w-72 bg-gray-800 border-r border-gray-700 flex flex-col h-screen overflow-y-auto">
+        <div class="p-4 flex items-center justify-between border-b border-gray-700">
+          <span class="font-bold text-lg tracking-wide">Stories</span>
+          <button id="new-story-btn" class="bg-blue-600 hover:bg-blue-700 rounded px-3 py-1 text-white font-bold text-sm flex items-center"><i class="fas fa-plus mr-1"></i>New</button>
+        </div>
+        <div class="p-3">
+          <input id="story-search" type="text" placeholder="Search stories..." class="w-full px-2 py-1 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none" />
+        </div>
+        <nav id="story-list" class="flex-1 overflow-y-auto p-2">
+        </nav>
+        <div class="p-4 border-t border-gray-700 text-xs space-y-2">
+          <div>Credits: <span id="user-credits" class="font-semibold text-green-400">Infinite</span></div>
+          <div>Storage: <span id="user-storage" class="font-semibold text-green-400">Infinite</span></div>
+          <div><a href="/settings.html" id="settings-link" class="text-blue-400 hover:underline">Settings</a></div>
+          <div><a href="#" id="logout-link" class="text-red-400 hover:underline">Logout</a></div>
+        </div>
+      </aside>
+      <main class="flex-1 flex flex-col h-screen overflow-y-auto p-6">
+        <div id="story-details" class="p-5 mb-8 bg-gray-800 rounded-lg shadow-lg border border-gray-700"></div>
+        <div id="block-controls" class="p-3 mb-8 bg-gray-800 rounded-lg shadow-lg border border-gray-700 hidden"></div>
+        <div id="block-list" class="flex-1 overflow-x-hidden" style="min-height: 500px;"></div>
+      </main>
+    </div>
+    <div id="notification" class="notification hidden">
+      <i id="notificationIcon" class="fas"></i>
+      <span id="notificationMessage"></span>
+      <button onclick="this.parentElement.classList.add('hidden')">&times;</button>
+    </div>
+<script>
+// Wait for EditorAPI to be initialized
+async function waitForAPI() {
+  return new Promise((resolve) => {
+    const checkAPI = () => {
+      if (EditorAPI && EditorAPI.isReady()) {
+        resolve();
+      } else {
+        setTimeout(checkAPI, 100);
+      }
+    };
+    checkAPI();
+  });
+}
+let stories = [];
+let selectedStoryId = null;
+let currentUser = null;
+
+async function updateUserInfo() {
+  try {
+    const [statsRes, storageRes] = await Promise.all([
+      fetch('/api/user/stats', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } }),
+      fetch('/api/user/storage', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } })
+    ]);
+    const stats = await statsRes.json();
+    const storage = await storageRes.json();
+    const creditsEl = document.getElementById('user-credits');
+    const storageEl = document.getElementById('user-storage');
+    if (creditsEl) creditsEl.textContent = stats.credits < 0 ? '∞' : stats.credits;
+    if (storageEl) storageEl.textContent = `${storage.used}/${storage.limit < 0 ? '∞' : storage.limit}`;
+  } catch (e) {
+    console.error('Failed to fetch user info', e);
+  }
+}
+async function loadStories(focusStoryId = null) {
+  try {
+    const data = await EditorAPI.getStories();
+    stories = data.stories || data;
+    renderStoryList(focusStoryId);
+  } catch (e) {
+    notify('Failed to load stories: ' + e.message);
+  }
+}
+function renderStoryList(focusStoryId = null) {
+  const list = document.getElementById('story-list');
+  list.innerHTML = '';
+  if (stories.length === 0) {
+    list.innerHTML = '<div class="p-4 text-gray-500">No stories found. Create one!</div>';
+    document.getElementById('story-details').innerHTML = '';
+    document.getElementById('block-controls').classList.add('hidden');
+    document.getElementById('block-list').innerHTML = '';
+    return;
+  }
+  stories.sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
+  if (!selectedStoryId && !focusStoryId && stories.length > 0) {
+    focusStoryId = stories[0].id;
+  }
+  stories.forEach(story => {
+    const div = document.createElement('div');
+    const isSelected = story.id === (focusStoryId || selectedStoryId);
+    div.className = `story-item flex items-center justify-between px-4 py-3 cursor-pointer rounded-lg mb-2 mx-2 shadow ${isSelected ? 'bg-blue-600 text-white font-semibold ring-2 ring-blue-400' : 'bg-gray-700 text-gray-300 hover:bg-gray-600 hover:text-white'}`;
+    div.dataset.id = story.id;
+    const date = new Date(story.updated_at || story.created_at);
+    const formattedDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const blockCount = story.block_count || 0;
+    div.innerHTML = `
+      <span class="truncate">
+        ${story.title}
+        <div class="text-xs opacity-70">${formattedDate} - ${blockCount} blocks</div>
+      </span>
+      <button class="delete-story-btn text-gray-400 hover:text-red-500">
+        <i class="fas fa-trash"></i>
+      </button>
+    `;
+    div.addEventListener('click', (e) => {
+      if (e.target.closest('.delete-story-btn')) return;
+      selectStory(story.id);
+    });
+    div.querySelector('.delete-story-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (confirm('Are you sure you want to delete this story? This cannot be undone.')) {
+        deleteStory(story.id);
+      }
+    });
+    list.appendChild(div);
+  });
+  if (focusStoryId) {
+    selectStory(focusStoryId);
+  }
+}
+async function selectStory(storyId) {
+  try {
+    selectedStoryId = storyId;
+    renderStoryList();
+    const story = await EditorAPI.getStory(storyId);
+    renderStoryDetails(story);
+    await loadBlocks(storyId);
+    const blockControls = document.getElementById('block-controls');
+    blockControls.innerHTML = `<div class="flex justify-between items-center"><div><h3 class="text-lg font-semibold">Story Blocks</h3><p class="text-sm text-gray-400">Blocks are the building units of your story</p></div><div class="flex space-x-2"><button id="add-block-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded flex items-center"><i class="fas fa-plus mr-2"></i> Add Story Block</button><button id="clear-blocks-btn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded flex items-center"><i class="fas fa-trash-alt mr-2"></i> Clear All Blocks</button></div></div>`;
+    blockControls.classList.remove('hidden');
+    document.getElementById('add-block-btn').addEventListener('click', () => createBlock(storyId));
+    document.getElementById('clear-blocks-btn').addEventListener('click', () => {
+      if (confirm('Are you sure you want to delete ALL blocks in this story? This cannot be undone.')) {
+        clearAllBlocks(storyId);
+      }
+    });
+  } catch (e) {
+    notify('Failed to load story: ' + e.message);
+  }
+}
+document.getElementById('new-story-btn').addEventListener('click', async function() {
+  try {
+    const newName = 'Story ' + (stories.length + 1).toString().padStart(2, '0');
+    const newStory = await EditorAPI.createStory({
+      title: newName,
+      genre: 'fiction',
+      writing_style: 'narrative',
+      plot_summary: 'A new adventure',
+      pages_per_block: 1,
+      perspective: 'third'
+    });
+    await loadStories(newStory.id);
+    notify('New story created');
+  } catch (e) {
+    notify('Failed to create story: ' + e.message);
+  }
+});
+async function deleteStory(storyId) {
+  try {
+    await EditorAPI.deleteStory(storyId);
+    if (storyId === selectedStoryId) {
+      selectedStoryId = null;
+    }
+    await loadStories();
+    notify('Story deleted successfully');
+  } catch (e) {
+    notify('Failed to delete story: ' + e.message);
+  }
+}
+function renderStoryDetails(story) {
+  const container = document.getElementById('story-details');
+  const genres = ['Adventure','Fantasy','Sci-Fi','Mystery','Horror','Romance','Historical','Comedy','Drama','Thriller','Western'];
+  const perspectives = [
+    { value: 'first', label: 'First Person ("I" as the protagonist)' },
+    { value: 'second', label: 'Second Person ("You" as the protagonist)' },
+    { value: 'third', label: 'Third Person ("He/She/They" narrative)' }
+  ];
+  const pagesPerBlock = [
+    { value: '1', label: '1 page' },
+    { value: '2', label: '2 pages' },
+    { value: '3', label: '3 pages' },
+    { value: '4', label: '4 pages' },
+    { value: '5', label: '5 pages' },
+    { value: '6', label: '6 pages' },
+    { value: '7', label: '7 pages' },
+    { value: '8', label: '8 pages' },
+    { value: '9', label: '9 pages' },
+    { value: '10', label: '10 pages' }
+  ];
+  const currentGenre = story.genre || 'Adventure';
+  const currentWritingStyle = story.writing_style || '';
+  const currentPlotSummary = story.plot_summary || '';
+  const currentPagesPerBlock = story.pages_per_block || '1';
+  const currentPerspective = story.perspective || 'second';
+  const interactiveMode = story.interactive_mode !== false;
+  container.innerHTML = `<h2 class="text-xl font-semibold mb-4">Story Details</h2><form id="story-form" class="space-y-4"><div class="grid grid-cols-2 gap-4"><div><label for="story-title" class="block text-sm font-medium text-gray-400 mb-1">Title</label><input type="text" id="story-title" value="${story.title}" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></div><div><label for="story-genre" class="block text-sm font-medium text-gray-400 mb-1">Genre</label><select id="story-genre" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${genres.map(g => `<option value="${g}" ${g === currentGenre ? 'selected' : ''}>${g}</option>`).join('')}</select></div></div><div><label for="story-writing-style" class="block text-sm font-medium text-gray-400 mb-1">Writing Style (Optional)</label><input type="text" id="story-writing-style" value="${currentWritingStyle}" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"><p class="text-xs text-gray-500 mt-1">Leave blank for generic storytelling style</p></div><div><label for="story-plot-summary" class="block text-sm font-medium text-gray-400 mb-1">Plot Summary</label><textarea id="story-plot-summary" rows="3" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${currentPlotSummary}</textarea></div><div class="grid grid-cols-2 gap-4"><div><label for="story-pages-per-block" class="block text-sm font-medium text-gray-400 mb-1">Pages per Block</label><select id="story-pages-per-block" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${pagesPerBlock.map(o => `<option value="${o.value}" ${o.value === currentPagesPerBlock ? 'selected' : ''}>${o.label}</option>`).join('')}</select><p class="text-xs text-gray-500 mt-1">More pages will take longer to generate</p></div><div><label for="story-perspective" class="block text-sm font-medium text-gray-400 mb-1">Narrative Perspective</label><select id="story-perspective" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${perspectives.map(p => `<option value="${p.value}" ${p.value === currentPerspective ? 'selected' : ''}>${p.label}</option>`).join('')}</select><p class="text-xs text-gray-500 mt-1">Determines perspective during StoryBlocks™ generation</p></div></div><div class="flex items-center"><input type="checkbox" id="story-interactive-mode" ${interactiveMode ? 'checked' : ''} class="mr-2"><label for="story-interactive-mode" class="text-sm font-medium text-gray-300">Interactive Mode (Choose Your Own Adventure)</label><p class="text-xs text-gray-500 ml-2">Presents choices every 5 pages for branching storylines</p></div><div class="flex justify-between items-center pt-4"><div class="flex space-x-2"><button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"><i class="fas fa-save mr-2"></i>Save Story</button><div class="relative inline-block"><button type="button" id="export-story-btn" class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"><i class="fas fa-file-export mr-2"></i>Export Story</button><div id="export-dropdown" class="absolute hidden z-10 mt-2 bg-gray-800 rounded-md shadow-lg w-48"><div class="py-1"><a href="#" class="export-format block px-4 py-2 text-sm text-white hover:bg-gray-700" data-format="pdf"><i class="fas fa-file-pdf mr-2"></i>PDF Document</a><a href="#" class="export-format block px-4 py-2 text-sm text-white hover:bg-gray-700" data-format="text"><i class="fas fa-file-alt mr-2"></i>Plain Text</a><a href="#" class="export-format block px-4 py-2 text-sm text-white hover:bg-gray-700" data-format="html"><i class="fas fa-file-code mr-2"></i>HTML File</a></div></div></div></div><button type="button" id="delete-story-btn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500"><i class="fas fa-trash-alt mr-2"></i>Delete Story</button></div></form>`;
+  const blockControls = document.getElementById('block-controls');
+  blockControls.classList.remove('hidden');
+  blockControls.innerHTML = `<div class="flex flex-wrap gap-3"><button id="add-block-btn" class="bg-green-600 hover:bg-green-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-plus mr-2"></i>Add Story Block</button><button id="save-story-btn" class="bg-blue-600 hover:bg-blue-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-save mr-2"></i>Save Story</button><button id="export-story-btn" class="bg-purple-600 hover:bg-purple-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-file-export mr-2"></i>Export</button><button id="clear-blocks-btn" class="bg-red-600 hover:bg-red-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-trash-alt mr-2"></i>Clear All Blocks</button></div>`;
+  document.getElementById('story-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    try {
+      const updatedStory = {
+        title: document.getElementById('story-title').value,
+        genre: document.getElementById('story-genre').value,
+        writing_style: document.getElementById('story-writing-style').value,
+        plot_summary: document.getElementById('story-plot-summary').value,
+        pages_per_block: document.getElementById('story-pages-per-block').value,
+        perspective: document.getElementById('story-perspective').value,
+        interactive_mode: document.getElementById('story-interactive-mode').checked,
+        description: ''
+      };
+      await EditorAPI.updateStory(story.id, updatedStory);
+      await loadStories(story.id);
+      notify('Story saved successfully');
+    } catch (e) {
+      notify('Failed to save story: ' + e.message);
+    }
+  });
+  document.getElementById('delete-story-btn').addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (confirm('Are you sure you want to delete this story? This cannot be undone.')) {
+      deleteStory(story.id);
+    }
+  });
+  document.getElementById('add-block-btn').addEventListener('click', async function() {
+    try {
+      const existingBlocks = await EditorAPI.getStoryBlocks(story.id);
+      const blocks = existingBlocks.blocks || existingBlocks;
+      let highestNumber = 0;
+      if (blocks && blocks.length > 0) {
+        blocks.forEach(block => {
+          if (block.title) {
+            const match = block.title.match(/Block (\d+)/);
+            if (match && match[1]) {
+              const num = parseInt(match[1], 10);
+              if (!isNaN(num) && num > highestNumber) {
+                highestNumber = num;
+              }
+            }
+          }
+        });
+      }
+      const nextNumber = highestNumber + 1;
+      const blockTitle = `Block ${String(nextNumber).padStart(2, '0')}`;
+      await EditorAPI.createBlock(story.id, { title: blockTitle, content: '', position: null });
+      await loadBlocks(story.id, true);
+      notify(`${blockTitle} added`);
+    } catch (e) {
+      notify('Failed to add block: ' + e.message);
+    }
+  });
+  document.getElementById('save-story-btn').addEventListener('click', function() {
+    document.getElementById('story-form').dispatchEvent(new Event('submit'));
+  });
+  document.getElementById('export-story-btn').addEventListener('click', function() {
+    notify('Export functionality coming soon');
+  });
+  document.getElementById('clear-blocks-btn').addEventListener('click', async function() {
+    if (confirm('Are you sure you want to clear all blocks? This cannot be undone.')) {
+      try {
+        await EditorAPI.apiRequest(`/stories/${story.id}/blocks`, 'DELETE');
+        await loadBlocks(story.id);
+        notify('All blocks cleared');
+      } catch (e) {
+        notify('Failed to clear blocks: ' + e.message);
+      }
+    }
+  });
+}
+async function loadBlocks(storyId, scrollToLatest = false) {
+  try {
+    const data = await EditorAPI.getStoryBlocks(storyId);
+    const blocks = data.blocks || data;
+    renderBlockList(blocks, scrollToLatest);
+  } catch (e) {
+    notify('Failed to load blocks: ' + e.message);
+  }
+}
+function renderBlockList(blocks, scrollToLatest = false) {
+  const container = document.getElementById('block-list');
+  container.innerHTML = '';
+  if (!blocks || blocks.length === 0) {
+    container.innerHTML = '<div class="bg-gray-800 rounded-lg p-6 shadow-lg border border-gray-700 text-gray-400 text-center py-8">No story blocks yet. Click "Add Story Block" to begin your story.</div>';
+    return;
+  }
+  blocks.sort((a, b) => a.position - b.position);
+  let lastBlockElement = null;
+  document.querySelectorAll('.block-item').forEach(block => {
+    block.className = block.className.replace(' has-listeners', '');
+  });
+  blocks.forEach((block, index) => {
+    const div = document.createElement('div');
+    div.id = `block-${block.id}`;
+    div.className = 'block-item bg-gray-800 rounded-lg p-4 mb-8 shadow-lg border border-gray-700';
+    div.dataset.id = block.id;
+    container.appendChild(div);
+    div.blockData = block;
+    lastBlockElement = div;
+    const isFirst = index === 0;
+    const isLast = index === blocks.length - 1;
+    const hasContent = block.content && block.content.trim().length > 0;
+    const hasChoices = block.choices && block.choices.length > 0;
+    const generateBtnClass = 'bg-green-600 hover:bg-green-700';
+    const editBtnClass = 'bg-blue-600 hover:bg-blue-700';
+    const deleteBtnClass = 'bg-red-600 hover:bg-red-700';
+    let blockHTML = `<div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-700"><span class="text-gray-300 font-semibold">${block.title || `Block ${String(block.position + 1).padStart(2, '0')}`}</span><div class="flex space-x-2"><button class="generate-btn ${generateBtnClass} text-white p-2 rounded-full" title="Generate content"><i class="fas fa-magic"></i></button><button class="edit-btn ${editBtnClass} text-white p-2 rounded-full" title="Edit block"><i class="fas fa-edit"></i></button><button class="delete-btn ${deleteBtnClass} text-white p-2 rounded-full" title="Delete block"><i class="fas fa-trash-alt"></i></button><button class="up-btn p-2 rounded-full ${isFirst ? 'opacity-50 cursor-not-allowed bg-gray-700' : 'bg-blue-700 hover:bg-blue-600'}" ${isFirst ? 'disabled' : ''} title="Move block up"><i class="fas fa-arrow-up"></i></button><button class="down-btn p-2 rounded-full ${isLast ? 'opacity-50 cursor-not-allowed bg-gray-700' : 'bg-blue-700 hover:bg-blue-600'}" ${isLast ? 'disabled' : ''} title="Move block down"><i class="fas fa-arrow-down"></i></button></div></div><div class="block-content bg-gray-700 p-4 rounded mb-3">${hasContent ? block.content : '<em class="text-gray-500">Empty block. Click the magic wand icon to generate content.</em>'}</div>`;
+    if (hasChoices) {
+      const anySelected = block.choices.some(c => c.selected);
+      const choiceHTML = block.choices.map((choice, choiceIdx) => {
+        const selected = choice.selected;
+        let classes = 'choice-item p-3 rounded ';
+        if (anySelected) {
+          if (selected) {
+            classes += 'bg-green-700 text-white';
+          } else {
+            classes += 'bg-gray-600 text-gray-300 cursor-default';
+          }
+        } else {
+          classes += 'bg-blue-700 text-white hover:bg-blue-600 cursor-pointer';
+        }
+        return `<div class="${classes}" data-choice-id="${choice.id}"><p>${choice.choice_text}</p></div>`;
+      }).join('');
+      const customClass = anySelected ? 'choice-item p-3 rounded bg-gray-600 text-gray-300 cursor-default' : 'choice-item p-3 rounded bg-blue-700 text-white hover:bg-blue-600 cursor-pointer custom-choice';
+      blockHTML += `<div class="choices-section mt-4"><h4 class="text-sm font-semibold text-gray-300 mb-2">Choices:</h4><div class="choices-list space-y-2">${choiceHTML}<div class="${customClass}"><p>Choose your own answer...</p></div></div></div>`;
+    } else if (hasContent) {
+      blockHTML += `<button class="generate-choices-btn bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded text-sm mt-2"><i class="fas fa-code-branch mr-1"></i> Generate Choices</button>`;
+    }
+    div.innerHTML = blockHTML;
+    const upBtn = div.querySelector('.up-btn');
+    if (upBtn && !isFirst) {
+      upBtn.onclick = function() { reorderBlock(block.id, 'up'); };
+    }
+    const downBtn = div.querySelector('.down-btn');
+    if (downBtn && !isLast) {
+      downBtn.onclick = function() { reorderBlock(block.id, 'down'); };
+    }
+    const generateBtn = div.querySelector('.generate-btn');
+    if (generateBtn) {
+      generateBtn.removeAttribute('onclick');
+    }
+    const editBtn = div.querySelector('.edit-btn');
+    if (editBtn) {
+      editBtn.onclick = function() { editBlock(block.id, block.content || ''); };
+    }
+    const deleteBtn = div.querySelector('.delete-btn');
+    if (deleteBtn) {
+      deleteBtn.removeAttribute('onclick');
+    }
+    if (hasContent && !hasChoices) {
+      const genChoicesBtn = div.querySelector('.generate-choices-btn');
+      if (genChoicesBtn) {
+        genChoicesBtn.onclick = function() { generateChoices(block.id); };
+      }
+    }
+    if (hasChoices) {
+      const choiceItems = div.querySelectorAll('.choice-item');
+      choiceItems.forEach((choiceItem, choiceIdx) => {
+        choiceItem.addEventListener('click', () => {
+          if (block.choices.some(c => c.selected)) return;
+          if (choiceItem.classList.contains('custom-choice')) {
+            createCustomChoice(block.id);
+          } else {
+            const cid = choiceItem.getAttribute('data-choice-id');
+            if (cid) continueFromChoice(block.id, cid);
+          }
+        });
+      });
+    }
+  });
+  if (scrollToLatest && lastBlockElement) {
+    setTimeout(() => {
+      lastBlockElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+  }
+}
+async function reorderBlock(blockId, direction) {
+  try {
+    const blockElement = document.querySelector(`.block-item[data-id="${blockId}"]`);
+    if (blockElement) {
+      blockElement.classList.add('opacity-50', 'transition-opacity', 'duration-300');
+    }
+    const result = await EditorAPI.reorderBlock(blockId, direction);
+    if (!result || !result.success) {
+      if (result && result.message) { notify(result.message); }
+      if (blockElement) {
+        blockElement.classList.remove('opacity-50', 'transition-opacity', 'duration-300');
+      }
+      return;
+    }
+    await loadBlocks(selectedStoryId, true);
+    notify(`Block moved ${direction === 'up' ? 'up' : 'down'} successfully`);
+  } catch (e) {
+    notify('Failed to reorder block: ' + e.message);
+  }
+}
+async function generateBlockContent(blockId) {
+  try {
+    const story = stories.find(s => s.id === selectedStoryId);
+    if (!story) throw new Error('Story not found');
+    const blockElement = document.querySelector(`.block-item[data-id="${blockId}"]`);
+    const contentElement = blockElement.querySelector('.block-content');
+    contentElement.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin mr-2"></i> Generating content...</div>';
+    const blocks = await EditorAPI.getStoryBlocks(selectedStoryId);
+    blocks.sort((a, b) => a.position - b.position);
+    const currentBlock = blocks.find(b => b.id == blockId);
+    if (!currentBlock) throw new Error('Block not found');
+    const prevBlocks = blocks.filter(b => b.position < currentBlock.position);
+    const contextBlocks = prevBlocks.slice(Math.max(0, prevBlocks.length - 3));
+    let contextString = '';
+    if (contextBlocks.length > 0) {
+      contextString = contextBlocks.map((block, idx) => `Previous block ${idx + 1}: ${block.content}`).join('\n\n');
+    }
+    const params = {
+      genre: story.genre || 'Adventure',
+      writing_style: story.writing_style || 'Narrative',
+      perspective: story.perspective || 'second',
+      pages_per_block: story.pages_per_block || '1',
+      plot_summary: story.plot_summary || '',
+      title: story.title || '',
+      interactive_mode: story.interactive_mode || false,
+      previous_content: contextString,
+      block_position: currentBlock.position,
+      is_first_block: currentBlock.position === 0,
+      generation_instructions: `Create compelling story content that maintains the tone and style established in previous blocks. Write approximately ${story.pages_per_block || 1} page(s) of engaging narrative.`
+    };
+    const result = await EditorAPI.generateBlockContent(blockId, params);
+    if (result && result.content) {
+      await EditorAPI.updateBlock(blockId, { content: result.content });
+      await loadBlocks(selectedStoryId, true);
+      notify('Content generated successfully');
+    } else {
+      throw new Error('Failed to generate content');
+    }
+  } catch (e) {
+    notify('Failed to generate content: ' + e.message);
+  }
+}
+async function editBlock(blockId, currentContent) {
+  try {
+    const blocks = await EditorAPI.getStoryBlocks(selectedStoryId);
+    const block = blocks.find(b => b.id == blockId);
+    if (!block) throw new Error('Block not found');
+    const currentTitle = block.title || `Block ${String(block.position + 1).padStart(2, '0')}`;
+    const modalHTML = `<div id="edit-modal" class="fixed inset-0 flex items-center justify-center z-50"><div class="absolute inset-0 bg-black opacity-75"></div><div class="bg-gray-800 rounded-lg p-6 w-3/4 max-w-4xl z-10 relative"><h2 class="text-xl font-semibold mb-4">Edit Block</h2><div class="mb-4"><label for="block-title-editor" class="block text-sm font-medium text-gray-400 mb-1">Block Title</label><input type="text" id="block-title-editor" value="${currentTitle}" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></div><div class="mb-4"><label for="block-content-editor" class="block text-sm font-medium text-gray-400 mb-1">Block Content</label><textarea id="block-content-editor" rows="10" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${currentContent || ''}</textarea></div><div class="mb-4 flex items-center"><input type="checkbox" id="regen-choices" class="mr-2"><label for="regen-choices" class="text-sm text-gray-300">Regenerate choices after saving</label></div><div class="flex justify-end space-x-3"><button id="cancel-edit" class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500">Cancel</button><button id="save-block" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" data-block-id="${blockId}">Save Changes</button></div></div></div>`;
+    const modalContainer = document.createElement('div');
+    modalContainer.id = 'edit-modal-container';
+    modalContainer.innerHTML = modalHTML;
+    document.body.appendChild(modalContainer);
+    setTimeout(() => document.getElementById('block-title-editor').focus(), 100);
+    document.getElementById('cancel-edit').addEventListener('click', () => {
+      const container = document.getElementById('edit-modal-container');
+      if (container) document.body.removeChild(container);
+    });
+    const saveButton = document.getElementById('save-block');
+    saveButton.setAttribute('data-block-id', blockId);
+
+    // saveButton click handler defined in global delegation
+  } catch (e) {
+    notify('Failed to update block: ' + e.message);
+  }
+}
+async function deleteBlock(blockId) {
+  try {
+    const blockElement = document.querySelector(`.block-item[data-id="${blockId}"]`);
+    if (blockElement) {
+      blockElement.style.opacity = '0.5';
+      blockElement.style.transition = 'opacity 0.3s';
+      blockElement.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin mr-2"></i> Deleting...</div>';
+    }
+    await EditorAPI.deleteBlock(blockId);
+    if (blockElement) {
+      blockElement.parentNode.removeChild(blockElement);
+    }
+    await loadBlocks(selectedStoryId, true);
+
+    await loadStories(selectedStoryId);
+
+    notify('Block deleted successfully');
+  } catch (e) {
+    notify('Failed to delete block: ' + e.message);
+    await loadBlocks(selectedStoryId, true);
+  }
+}
+async function generateChoices(blockId) {
+  try {
+    const blockElement = document.querySelector(`.block-item[data-id="${blockId}"]`);
+    if (!blockElement) throw new Error('Block element not found');
+    const genButton = blockElement.querySelector('.generate-choices-btn');
+    if (genButton) {
+      genButton.disabled = true;
+      genButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Generating...';
+    }
+    const story = stories.find(s => s.id === selectedStoryId);
+    if (!story) throw new Error('Story not found');
+    const blocks = await EditorAPI.getStoryBlocks(selectedStoryId);
+    const block = blocks.find(b => b.id == blockId);
+    if (!block || !block.content) throw new Error('Block content not found');
+    blocks.sort((a, b) => a.position - b.position);
+    const currentBlockIndex = blocks.findIndex(b => b.id == blockId);
+    let previousBlockContent = '';
+    if (currentBlockIndex > 0) previousBlockContent = blocks[currentBlockIndex - 1].content || '';
+    const params = {
+      genre: story.genre,
+      writing_style: story.writing_style,
+      perspective: story.perspective,
+      plot_summary: story.plot_summary,
+      title: story.title,
+      block_content: block.content,
+      previous_block_content: previousBlockContent
+    };
+    await EditorAPI.generateChoices(blockId, params);
+    await loadBlocks(selectedStoryId);
+    notify('Choices generated successfully');
+  } catch (e) {
+    notify('Failed to generate choices: ' + e.message);
+  }
+}
+async function continueFromChoice(blockId, choiceId) {
+  try {
+    notify('Creating continuation from choice...');
+    await EditorAPI.continueFromChoice(blockId, { choice_id: choiceId });
+    await loadBlocks(selectedStoryId, true);
+
+    await loadStories(selectedStoryId);
+
+    notify('Story continued successfully');
+  } catch (e) {
+    notify('Failed to continue story: ' + e.message);
+  }
+}
+async function createBlock(storyId) {
+  try {
+
+    const existingBlocks = await EditorAPI.getStoryBlocks(storyId);
+    const blocks = existingBlocks.blocks || existingBlocks;
+    let highestNumber = 0;
+    if (blocks && blocks.length > 0) {
+      blocks.forEach(b => {
+        if (b.title) {
+          const m = b.title.match(/Block (\d+)/);
+          if (m && m[1]) {
+            const num = parseInt(m[1], 10);
+            if (!isNaN(num) && num > highestNumber) highestNumber = num;
+          }
+        }
+      });
+    }
+    const nextNumber = highestNumber + 1;
+    const blockTitle = `Block ${String(nextNumber).padStart(2, '0')}`;
+    await EditorAPI.createBlock(storyId, { title: blockTitle, content: '', position: null });
+    await loadBlocks(storyId, true);
+    await loadStories(storyId);
+    notify(`${blockTitle} added`);
+
+  } catch (e) {
+    notify('Failed to create block: ' + e.message);
+  }
+}
+async function clearAllBlocks(storyId) {
+  try {
+    notify('Clearing all blocks...');
+    await EditorAPI.clearStoryBlocks(storyId);
+    await loadBlocks(storyId, false);
+    await loadStories(storyId);
+
+    notify('All blocks have been removed');
+  } catch (e) {
+    notify('Failed to clear blocks: ' + e.message);
+  }
+}
+async function createCustomChoice(blockId) {
+  try {
+    const modalHTML = `<div id="choice-modal" class="fixed inset-0 flex items-center justify-center z-50"><div class="absolute inset-0 bg-black opacity-75"></div><div class="bg-gray-800 rounded-lg p-6 max-w-lg w-full z-10 relative"><h2 class="text-xl font-semibold mb-4">Create Your Own Choice</h2><label class="block text-sm font-medium text-gray-400 mb-1">Enter your choice (max 120 characters):</label><textarea id="custom-choice-text" rows="2" maxlength="120" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"></textarea><div class="text-xs text-gray-400 mb-4">Characters remaining: <span id="char-counter">120</span></div><div class="flex justify-end space-x-3"><button id="cancel-choice" class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500">Cancel</button><button id="save-choice" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">Continue Story</button></div></div></div>`;
+    const modalContainer = document.createElement('div');
+    modalContainer.innerHTML = modalHTML;
+    document.body.appendChild(modalContainer);
+    const textarea = document.getElementById('custom-choice-text');
+    const charCounter = document.getElementById('char-counter');
+    setTimeout(() => textarea.focus(), 100);
+    textarea.addEventListener('input', () => {
+      const remaining = 120 - textarea.value.length;
+      charCounter.textContent = remaining;
+    });
+    document.getElementById('cancel-choice').addEventListener('click', () => {
+      document.body.removeChild(modalContainer);
+    });
+    document.getElementById('save-choice').addEventListener('click', async () => {
+      const choiceText = textarea.value.trim();
+      if (!choiceText) {
+        alert('Please enter your choice');
+        return;
+      }
+      document.body.removeChild(modalContainer);
+      const result = await EditorAPI.addBlockChoice(blockId, { choice_text: choiceText });
+      if (result && result.id) {
+        await continueFromChoice(blockId, result.id);
+      } else {
+        throw new Error('Failed to create custom choice');
+      }
+    });
+  } catch (e) {
+    notify('Failed to create custom choice: ' + e.message);
+  }
+}
+function showNotification(message, type = 'info') {
+  notify(message);
+}
+document.getElementById('settings-link').addEventListener('click', function(e) {
+  e.preventDefault();
+  window.location.href = '/settings.html';
+});
+document.getElementById('logout-link').addEventListener('click', function(e) {
+  e.preventDefault();
+  if (AuthHelper && typeof AuthHelper.logout === 'function') {
+    AuthHelper.logout();
+    window.location.href = '/login.html';
+  } else {
+    localStorage.removeItem('token');
+    window.location.href = '/login.html';
+  }
+});
+function setupExportFunctionality() {
+  const exportBtn = document.getElementById('export-story-btn');
+  const exportDropdown = document.getElementById('export-dropdown');
+  if (!exportBtn || !exportDropdown) return;
+  exportBtn.addEventListener('click', () => {
+    exportDropdown.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (event) => {
+    if (exportBtn && exportDropdown && !exportBtn.contains(event.target) && !exportDropdown.contains(event.target)) {
+      exportDropdown.classList.add('hidden');
+    }
+  });
+  document.querySelectorAll('.export-format').forEach(format => {
+    format.addEventListener('click', async (event) => {
+      event.preventDefault();
+      const formatType = event.currentTarget.getAttribute('data-format');
+      await exportStory(formatType);
+      exportDropdown.classList.add('hidden');
+    });
+  });
+}
+async function exportStory(format) {
+  try {
+    if (!selectedStoryId) {
+      notify('No story selected to export');
+      return;
+    }
+    notify(`Preparing ${format.toUpperCase()} export...`);
+    const story = stories.find(s => s.id === selectedStoryId);
+    if (!story) throw new Error('Story not found');
+    const blocks = await EditorAPI.getStoryBlocks(selectedStoryId);
+    if (!blocks || blocks.length === 0) {
+      notify('Story has no content to export');
+      return;
+    }
+    blocks.sort((a, b) => a.position - b.position);
+    let content = '';
+    let filename = `${story.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
+    if (format === 'text') {
+      content = `${story.title}\n\n`;
+      content += `Genre: ${story.genre || 'Unknown'}\n`;
+      content += `${story.plot_summary ? 'Plot Summary: ' + story.plot_summary + '\n\n' : ''}\n`;
+      blocks.forEach((block, index) => {
+        if (block.content) {
+          content += `--- Block ${index + 1} ---\n\n`;
+          content += `${block.content}\n\n`;
+          if (block.choices && block.choices.length > 0) {
+
+            const sel = block.choices.find(c => c.selected);
+            if (sel) {
+              content += `Choice: ${sel.choice_text}\n\n`;
+            }
+
+          }
+        }
+      });
+      const blob = new Blob([content], { type: 'text/plain' });
+      downloadFile(blob, `${filename}.txt`);
+    } else if (format === 'html') {
+      content = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${story.title}</title><style>body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; } h1 { color: #333; } h2 { color: #555; } .story-meta { color: #777; margin-bottom: 30px; } .block { margin-bottom: 30px; padding: 15px; border-left: 4px solid #007bff; background-color: #f8f9fa; } .choices { margin-top: 20px; border-top: 1px solid #ddd; padding-top: 10px; } .choice { margin: 5px 0; padding: 8px; background-color: #e9ecef; border-radius: 4px; }</style></head><body><h1>${story.title}</h1><div class="story-meta"><p><strong>Genre:</strong> ${story.genre || 'Unknown'}</p>${story.plot_summary ? '<p><strong>Plot Summary:</strong> ' + story.plot_summary + '</p>' : ''}</div>`;
+      blocks.forEach((block, index) => {
+        if (block.content) {
+          content += `<div class="block"><h2>Block ${index + 1}</h2><div class="content">${block.content.replace(/\n/g, '<br>')}</div>`;
+          if (block.choices && block.choices.length > 0) {
+
+            const sel = block.choices.find(c => c.selected);
+            if (sel) {
+              content += `<div class="choices"><h3>Choice:</h3><div class="choice">${sel.choice_text}</div></div>`;
+            }
+
+          }
+          content += `</div>`;
+        }
+      });
+      content += `</body></html>`;
+      const blob = new Blob([content], { type: 'text/html' });
+      downloadFile(blob, `${filename}.html`);
+    } else if (format === 'pdf') {
+      notify('PDF export functionality will be implemented soon');
+      return;
+    }
+    notify(`Story exported successfully as ${format.toUpperCase()}`);
+  } catch (e) {
+    notify('Failed to export story: ' + e.message);
+  }
+}
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+}
+document.addEventListener('click', async function(event) {
+  if (event.target.id === 'save-block' || event.target.closest('#save-block')) {
+    event.preventDefault();
+    event.stopPropagation();
+    const saveBtn = event.target.id === 'save-block' ? event.target : event.target.closest('#save-block');
+    const blockIdToSave = saveBtn.getAttribute('data-block-id');
+    if (!blockIdToSave) {
+      return;
+    }
+    const newTitle = document.getElementById('block-title-editor').value;
+    const newContent = document.getElementById('block-content-editor').value || '';
+    const regen = document.getElementById('regen-choices').checked;
+    const container = document.getElementById('edit-modal-container');
+    if (container) document.body.removeChild(container);
+    try {
+      const result = await EditorAPI.updateBlock(blockIdToSave, { title: newTitle, content: newContent });
+      await loadBlocks(selectedStoryId, true);
+      if (regen) {
+        await generateChoices(blockIdToSave);
+      }
+      notify('Block updated successfully');
+    } catch (error) {
+      notify('Failed to update block: ' + error.message);
+    }
+    return;
+  }
+  let actionButton = null;
+  if (event.target.classList.contains('delete-btn') || event.target.closest('.delete-btn')) {
+    actionButton = 'delete';
+  } else if (event.target.classList.contains('generate-btn') || event.target.closest('.generate-btn')) {
+    actionButton = 'generate';
+  } else if (event.target.classList.contains('edit-btn') || event.target.closest('.edit-btn')) {
+    actionButton = 'edit';
+  } else if (event.target.classList.contains('move-up-btn') || event.target.closest('.move-up-btn')) {
+    actionButton = 'move-up';
+  } else if (event.target.classList.contains('move-down-btn') || event.target.closest('.move-down-btn')) {
+    actionButton = 'move-down';
+  } else if (event.target.classList.contains('generate-choices-btn') || event.target.closest('.generate-choices-btn')) {
+    actionButton = 'generate-choices';
+  }
+  if (!actionButton) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const blockItem = event.target.closest('.block-item');
+  if (!blockItem) return;
+  const blockId = blockItem.dataset.id;
+  switch (actionButton) {
+    case 'delete':
+      if (confirm('Are you sure you want to delete this block? This cannot be undone.')) {
+        await deleteBlock(blockId);
+      }
+      break;
+    case 'generate':
+      try {
+        const updatedBlocks = await EditorAPI.getStoryBlocks(selectedStoryId);
+        const currentBlock = updatedBlocks.find(b => b.id == blockId);
+        if (!currentBlock) return;
+        const contentExists = currentBlock.content && currentBlock.content.trim().length > 0;
+        if (contentExists) {
+          if (confirm(`This will replace the existing content in ${currentBlock.title || 'this block'}. Are you sure you want to regenerate content?`)) {
+            generateBlockContent(blockId);
+          }
+        } else {
+          generateBlockContent(blockId);
+        }
+      } catch (error) {
+        console.error(error);
+      }
+      break;
+    case 'edit':
+      try {
+        const blockData = blockItem.blockData || {};
+        editBlock(blockId, blockData.content || '');
+      } catch (error) {
+        console.error(error);
+      }
+      break;
+    case 'move-up':
+      try {
+        await reorderBlock(blockId, 'up');
+      } catch (error) {
+        console.error(error);
+      }
+      break;
+    case 'move-down':
+      try {
+        await reorderBlock(blockId, 'down');
+      } catch (error) {
+        console.error(error);
+      }
+      break;
+    case 'generate-choices':
+      try {
+        generateChoices(blockId);
+      } catch (error) {
+        console.error(error);
+      }
+      break;
+  }
+});
+  document.addEventListener('DOMContentLoaded', async function() {
+    try {
+      await waitForAPI();
+      await updateUserInfo();
+      await loadStories();
+      setupExportFunctionality();
+    } catch (e) {
+      notify('Failed to initialize editor: ' + e.message);
+    }
+});
+</script>
+</body>
+</html>

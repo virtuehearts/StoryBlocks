@@ -43,5 +43,5 @@ async function generate(prompt) {
   const choice = data.choices[0];
   return choice.message?.content || choice.text || '';
 }
-
 module.exports = { generate };
+
