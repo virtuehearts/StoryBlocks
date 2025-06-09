@@ -6,6 +6,7 @@ require('dotenv').config();
 
 const app = express();
 app.use(bodyParser.json());
+app.use(express.static('public'));
 
 // Middleware to load user (dummy user with id=1)
 app.use((req, res, next) => {
