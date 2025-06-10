@@ -1,4 +1,18 @@
-const fetch = require('node-fetch');
+let fetchFn;
+const fetch = async (...args) => {
+  if (!fetchFn) {
+    try {
+      ({ default: fetchFn } = await import('node-fetch'));
+    } catch (err) {
+      if (typeof global.fetch === 'function') {
+        fetchFn = global.fetch;
+      } else {
+        throw err;
+      }
+    }
+  }
+  return fetchFn(...args);
+};
 require('dotenv').config();
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
