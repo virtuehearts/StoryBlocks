@@ -7,7 +7,6 @@ Simple node service to generate story blocks using OpenRouter or an optional loc
 ```
 npm install
 cp .env.example .env # edit with your API key
-node seed.js # creates a default user with credits
 npm start
 ```
 
