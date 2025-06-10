@@ -1,47 +1,86 @@
 const fetch = require('node-fetch');
 require('dotenv').config();
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL ||
+  'nousresearch/deephermes-3-mistral-24b-preview:free';
+
+async function sendChat(messages, model = OPENROUTER_MODEL) {
+  if (!OPENROUTER_API_KEY) throw new Error('OpenRouter API key not set');
+  const headers = {
+    'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+    'Content-Type': 'application/json'
+  };
+  if (process.env.OPENROUTER_SITE_URL) headers['HTTP-Referer'] = process.env.OPENROUTER_SITE_URL;
+  if (process.env.OPENROUTER_SITE_NAME) headers['X-Title'] = process.env.OPENROUTER_SITE_NAME;
+
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ model, messages })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error?.message || `OpenRouter error: ${res.status}`);
+  }
+  return data.choices[0].message.content.trim();
+}
+
+async function generateBlock(params) {
+  const {
+    title = '', genre = '', writing_style = '', plot_summary = '', perspective = '',
+    pages_per_block = 1, previous_content = ''
+  } = params || {};
+
+  let prompt = `You are writing a story titled "${title}". Genre: ${genre}.`;
+  if (writing_style) prompt += ` Writing style: ${writing_style}.`;
+  if (plot_summary) prompt += ` Plot summary: ${plot_summary}.`;
+  if (perspective) {
+    if (perspective === 'second') {
+      prompt += ' Write from the second-person perspective using "you".';
+    } else if (perspective === 'first') {
+      prompt += ' Write from the first-person perspective using "I".';
+    } else {
+      prompt += ' Write from the third-person perspective.';
+    }
+  }
+  if (previous_content) prompt += `\nContext from previous blocks: ${previous_content}`;
+  prompt += `\nWrite approximately ${pages_per_block} page(s) continuing the story.`;
+
+  let content = await sendChat([{ role: 'user', content: prompt }]);
+  let words = content.split(/\s+/).length;
+  const minWords = pages_per_block * 200;
+  let attempts = 0;
+  while (words < minWords && attempts < 2) {
+    attempts++;
+    const extra = `\nThe previous response was too short. Please expand the narrative to at least ${minWords} words. Current text:\n${content}`;
+    content = await sendChat([{ role: 'user', content: prompt + extra }]);
+    words = content.split(/\s+/).length;
+  }
+  return content;
+}
+
+async function generateChoices(params) {
+  const {
+    title = '', genre = '', writing_style = '', plot_summary = '', perspective = '',
+    block_content = '', previous_block_content = ''
+  } = params || {};
+
+  let prompt = `Story title: ${title}. Genre: ${genre}.`;
+  if (writing_style) prompt += ` Writing style: ${writing_style}.`;
+  if (plot_summary) prompt += ` Plot summary: ${plot_summary}.`;
+  prompt += ` Perspective: ${perspective}.`;
+  prompt += `\nPrevious block: ${previous_block_content}`;
+  prompt += `\nCurrent block: ${block_content}`;
+  prompt += `\nGenerate exactly two distinct short choices (max 120 characters each) for what happens next. Respond with each choice on a new line without numbering.`;
+
+  const text = await sendChat([{ role: 'user', content: prompt }]);
+  return text.split(/\n+/).map(t => t.trim()).filter(Boolean).slice(0, 2);
+}
 
 async function generate(prompt) {
-  if (process.env.USE_LOCAL_LLM === 'true') {
-    const response = await fetch('http://localhost:8000/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt })
-    });
-    if (!response.ok) {
-      throw new Error(`Local LLM error: ${response.status}`);
-    }
-    const data = await response.json();
-    return data.text;
-  }
-
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    throw new Error('OPENROUTER_API_KEY not set');
-  }
-  const response = await fetch(OPENROUTER_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model: 'openrouter/openai/gpt-3.5-turbo',
-      messages: [{ role: 'user', content: prompt }]
-    })
-  });
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`OpenRouter error: ${response.status} ${errText}`);
-  }
-  const data = await response.json();
-  if (!data.choices || !Array.isArray(data.choices) || data.choices.length === 0) {
-    throw new Error(`Unexpected OpenRouter response: ${JSON.stringify(data)}`);
-  }
-  const choice = data.choices[0];
-  return choice.message?.content || choice.text || '';
+  return sendChat([{ role: 'user', content: prompt }]);
 }
-module.exports = { generate };
+
+module.exports = { generateBlock, generateChoices, sendChat, generate };
 
