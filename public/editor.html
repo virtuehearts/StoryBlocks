@@ -604,12 +604,13 @@ async function createCustomChoice(blockId) {
         return;
       }
       document.body.removeChild(modalContainer);
-      const result = await EditorAPI.addBlockChoice(blockId, { choice_text: choiceText });
-      if (result && result.id) {
-        await continueFromChoice(blockId, result.id);
-      } else {
-        throw new Error('Failed to create custom choice');
-      }
+        const result = await EditorAPI.addBlockChoice(blockId, { choice_text: choiceText });
+        const choice = Array.isArray(result) ? result[0] : result;
+        if (choice && choice.id) {
+          await continueFromChoice(blockId, choice.id);
+        } else {
+          throw new Error('Failed to create custom choice');
+        }
     });
   } catch (e) {
     notify('Failed to create custom choice: ' + e.message);
