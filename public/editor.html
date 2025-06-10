@@ -361,7 +361,7 @@ function renderBlockList(blocks, scrollToLatest = false) {
     }
     const editBtn = div.querySelector('.edit-btn');
     if (editBtn) {
-      editBtn.onclick = function() { editBlock(block.id, block.content || ''); };
+      editBtn.removeAttribute('onclick');
     }
     const deleteBtn = div.querySelector('.delete-btn');
     if (deleteBtn) {
