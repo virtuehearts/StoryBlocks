@@ -1,6 +1,7 @@
-# StoryBlocks
+# StoryBlocks API overview
 
-Simple node service to generate story blocks using OpenRouter or an optional local LLM.
+Simple node service to generate story blocks using OpenRouter LLM or an optional local LLM.
+Other providers to be added later on, maybe OpenAI directly will be added, as well as universall memory module handler (tm) 
 
 ## Setup
 
@@ -100,4 +101,7 @@ running process and never written to disk.
 - `GET /api/user/stats` – Remaining credits
 - `GET /api/models` – Available LLM models
 
+
+#### API to be expanded upon need to add blockchain support, Posting stories to blockchain.
+         
 
