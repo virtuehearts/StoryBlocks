@@ -363,10 +363,7 @@ function renderBlockList(blocks, scrollToLatest = false) {
       deleteBtn.removeAttribute('onclick');
     }
     if (hasContent && !hasChoices) {
-      const genChoicesBtn = div.querySelector('.generate-choices-btn');
-      if (genChoicesBtn) {
-        genChoicesBtn.onclick = function() { generateChoices(block.id); };
-      }
+      // button click handled by delegated listener
     }
     if (hasChoices) {
       const choiceItems = div.querySelectorAll('.choice-item');
