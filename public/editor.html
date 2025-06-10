@@ -337,7 +337,12 @@ function renderBlockList(blocks, scrollToLatest = false) {
         return `<div class="${classes}" data-choice-id="${choice.id}"><p>${choice.choice_text}</p></div>`;
       }).join('');
       const customClass = anySelected ? 'choice-item p-3 rounded bg-gray-600 text-gray-300 cursor-default' : 'choice-item p-3 rounded bg-blue-700 text-white hover:bg-blue-600 cursor-pointer custom-choice';
-      blockHTML += `<div class="choices-section mt-4"><h4 class="text-sm font-semibold text-gray-300 mb-2">Choices:</h4><div class="choices-list space-y-2">${choiceHTML}<div class="${customClass}"><p>Choose your own answer...</p></div></div></div>`;
+      let choicesSection = `<div class="choices-section mt-4"><h4 class="text-sm font-semibold text-gray-300 mb-2">Choices:</h4><div class="choices-list space-y-2">${choiceHTML}`;
+      if (block.choices.length < 3) {
+        choicesSection += `<div class="${customClass}"><p>Choose your own answer...</p></div>`;
+      }
+      choicesSection += '</div></div>';
+      blockHTML += choicesSection;
     } else if (hasContent) {
       blockHTML += `<button class="generate-choices-btn bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded text-sm mt-2"><i class="fas fa-code-branch mr-1"></i> Generate Choices</button>`;
     }
