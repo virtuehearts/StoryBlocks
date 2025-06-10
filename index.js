@@ -1,7 +1,5 @@
 
-if (process.env.NODE_ENV !== 'test') {
-  require('./server');
-}
+
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
