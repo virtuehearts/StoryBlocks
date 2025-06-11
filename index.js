@@ -316,13 +316,16 @@ app.post('/api/blocks/:id/generate', authMiddleware, async (req,res)=>{
 });
 
 app.post('/api/blocks/:id/choices', authMiddleware, async (req,res)=>{
-  const { choice_text } = req.body || {};
+  const { choice_text, replace } = req.body || {};
   if (choice_text) {
     await run('INSERT INTO choices(block_id, choice_text) VALUES(?,?)', [req.params.id, choice_text]);
     const choice = await get('SELECT * FROM choices WHERE id=last_insert_rowid()');
     return res.status(201).json([choice]);
   }
   try {
+    if (replace === true || replace === 1 || replace === '1') {
+      await run('DELETE FROM choices WHERE block_id=?', [req.params.id]);
+    }
     const texts = await llm.generateChoices(req.body || {});
     const out = [];
     for (const text of texts) {
