@@ -66,6 +66,6 @@ describe('API basic flow', () => {
       .get('/api/profile')
       .set('Authorization', 'Bearer ' + token)
       .expect(200);
-    expect(profile.body.username).toBe('test@example.com');
+    expect(profile.body.email).toBe('test@example.com');
   });
 });
