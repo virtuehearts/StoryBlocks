@@ -318,8 +318,9 @@ function renderBlockList(blocks, scrollToLatest = false) {
     const hasChoices = block.choices && block.choices.length > 0;
     const generateBtnClass = 'bg-green-600 hover:bg-green-700';
     const editBtnClass = 'bg-blue-600 hover:bg-blue-700';
+    const copyBtnClass = 'bg-yellow-600 hover:bg-yellow-700';
     const deleteBtnClass = 'bg-red-600 hover:bg-red-700';
-    let blockHTML = `<div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-700"><span class="text-gray-300 font-semibold">${block.title || `Block ${String(block.position + 1).padStart(2, '0')}`}</span><div class="flex space-x-2"><button class="generate-btn ${generateBtnClass} text-white p-2 rounded-full" title="Generate content"><i class="fas fa-magic"></i></button><button class="edit-btn ${editBtnClass} text-white p-2 rounded-full" title="Edit block"><i class="fas fa-edit"></i></button><button class="delete-btn ${deleteBtnClass} text-white p-2 rounded-full" title="Delete block"><i class="fas fa-trash-alt"></i></button><button class="up-btn p-2 rounded-full ${isFirst ? 'opacity-50 cursor-not-allowed bg-gray-700' : 'bg-blue-700 hover:bg-blue-600'}" ${isFirst ? 'disabled' : ''} title="Move block up"><i class="fas fa-arrow-up"></i></button><button class="down-btn p-2 rounded-full ${isLast ? 'opacity-50 cursor-not-allowed bg-gray-700' : 'bg-blue-700 hover:bg-blue-600'}" ${isLast ? 'disabled' : ''} title="Move block down"><i class="fas fa-arrow-down"></i></button></div></div><div class="block-content bg-gray-700 p-4 rounded mb-3">${hasContent ? block.content : '<em class="text-gray-500">Empty block. Click the magic wand icon to generate content.</em>'}</div>`;
+    let blockHTML = `<div class="flex justify-between items-center mb-3 pb-2 border-b border-gray-700"><span class="text-gray-300 font-semibold">${block.title || `Block ${String(block.position + 1).padStart(2, '0')}`}</span><div class="flex space-x-2"><button class="generate-btn ${generateBtnClass} text-white p-2 rounded-full" title="Generate content"><i class="fas fa-magic"></i></button><button class="edit-btn ${editBtnClass} text-white p-2 rounded-full" title="Edit block"><i class="fas fa-edit"></i></button><button class="copy-btn ${copyBtnClass} text-white p-2 rounded-full" title="Copy text"><i class="fas fa-copy"></i></button><button class="delete-btn ${deleteBtnClass} text-white p-2 rounded-full" title="Delete block"><i class="fas fa-trash-alt"></i></button><button class="up-btn p-2 rounded-full ${isFirst ? 'opacity-50 cursor-not-allowed bg-gray-700' : 'bg-blue-700 hover:bg-blue-600'}" ${isFirst ? 'disabled' : ''} title="Move block up"><i class="fas fa-arrow-up"></i></button><button class="down-btn p-2 rounded-full ${isLast ? 'opacity-50 cursor-not-allowed bg-gray-700' : 'bg-blue-700 hover:bg-blue-600'}" ${isLast ? 'disabled' : ''} title="Move block down"><i class="fas fa-arrow-down"></i></button></div></div><div class="block-content bg-gray-700 p-4 rounded mb-3">${hasContent ? block.content : '<em class="text-gray-500">Empty block. Click the magic wand icon to generate content.</em>'}</div>`;
     if (hasChoices) {
       const anySelected = block.choices.some(c => c.selected);
       const choiceHTML = block.choices.map((choice, choiceIdx) => {
@@ -362,6 +363,10 @@ function renderBlockList(blocks, scrollToLatest = false) {
     const editBtn = div.querySelector('.edit-btn');
     if (editBtn) {
       editBtn.removeAttribute('onclick');
+    }
+    const copyBtn = div.querySelector('.copy-btn');
+    if (copyBtn) {
+      copyBtn.removeAttribute('onclick');
     }
     const deleteBtn = div.querySelector('.delete-btn');
     if (deleteBtn) {
@@ -499,6 +504,23 @@ async function deleteBlock(blockId) {
   } catch (e) {
     notify('Failed to delete block: ' + e.message);
     await loadBlocks(selectedStoryId, true);
+  }
+}
+
+async function copyBlockText(blockId) {
+  try {
+    let block = null;
+    const el = document.querySelector(`.block-item[data-id="${blockId}"]`);
+    if (el && el.blockData) {
+      block = el.blockData;
+    } else {
+      block = await EditorAPI.getBlock(blockId);
+    }
+    const text = (block && block.content) ? block.content : '';
+    await navigator.clipboard.writeText(text);
+    notify('Block text copied to clipboard');
+  } catch (e) {
+    notify('Failed to copy text: ' + e.message);
   }
 }
 async function generateChoices(blockId, replace = false) {
@@ -776,6 +798,8 @@ document.addEventListener('click', async function(event) {
     actionButton = 'generate';
   } else if (event.target.classList.contains('edit-btn') || event.target.closest('.edit-btn')) {
     actionButton = 'edit';
+  } else if (event.target.classList.contains('copy-btn') || event.target.closest('.copy-btn')) {
+    actionButton = 'copy';
   } else if (event.target.classList.contains('move-up-btn') || event.target.closest('.move-up-btn')) {
     actionButton = 'move-up';
   } else if (event.target.classList.contains('move-down-btn') || event.target.closest('.move-down-btn')) {
@@ -816,6 +840,13 @@ document.addEventListener('click', async function(event) {
       try {
         const blockData = blockItem.blockData || {};
         editBlock(blockId, blockData.content || '');
+      } catch (error) {
+        console.error(error);
+      }
+      break;
+    case 'copy':
+      try {
+        await copyBlockText(blockId);
       } catch (error) {
         console.error(error);
       }

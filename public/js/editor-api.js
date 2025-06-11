@@ -18,6 +18,7 @@ const EditorAPI = {
   updateStory(id, body) { return this.apiRequest(`/stories/${id}`, 'PUT', body); },
   deleteStory(id) { return this.apiRequest(`/stories/${id}`, 'DELETE'); },
   getStoryBlocks(id) { return this.apiRequest(`/stories/${id}/blocks`); },
+  getBlock(id) { return this.apiRequest(`/blocks/${id}`); },
   createBlock(storyId, body) { return this.apiRequest(`/stories/${storyId}/blocks`, 'POST', body); },
   updateBlock(id, body) { return this.apiRequest(`/blocks/${id}`, 'PUT', body); },
   deleteBlock(id) { return this.apiRequest(`/blocks/${id}`, 'DELETE'); },
