@@ -9,8 +9,22 @@ const EditorAPI = {
       },
       body: data ? JSON.stringify(data) : undefined
     });
-    if (!res.ok) throw new Error('API error');
-    return res.json();
+    let json = {};
+    try {
+      json = await res.json();
+    } catch (e) {
+      // ignore JSON parse errors
+    }
+    if (!res.ok) {
+      let msg = 'API error';
+      if (json && json.error === 'out of credits') {
+        msg = 'You have run out of generation credits, please recharge';
+      } else if (json && json.error) {
+        msg = json.error;
+      }
+      throw new Error(msg);
+    }
+    return json;
   },
   getStories() { return this.apiRequest('/stories'); },
   createStory(body) { return this.apiRequest('/stories', 'POST', body); },
