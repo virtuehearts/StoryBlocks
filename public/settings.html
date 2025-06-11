@@ -66,22 +66,14 @@ document.getElementById('temperature').oninput = (e) => {
 };
 
 document.getElementById('save').onclick = async () => {
-  const res = await fetch('/api/profile', {
+  await fetch('/api/profile', {
     method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + AuthHelper.getToken()
-    },
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AuthHelper.getToken() },
     body: JSON.stringify({
       model: document.getElementById('model').value,
       temperature: parseFloat(document.getElementById('temperature').value)
     })
   });
-  if (res.ok) {
-    notify('Preferences saved');
-  } else {
-    notify('Failed to save preferences');
-  }
 };
 
 document.getElementById('back').onclick = () => { window.location.href = '/editor.html'; };
