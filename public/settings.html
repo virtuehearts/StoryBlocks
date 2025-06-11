@@ -9,38 +9,71 @@
 </head>
 <body class="bg-gray-900 text-white p-6">
   <h1 class="text-2xl mb-4">Preferences</h1>
+  <div class="mb-2"><span>Email: </span><span id="email">-</span></div>
+  <div class="mb-4"><span>Account Created: </span><span id="created">-</span></div>
   <div class="mb-4">
     <label class="block mb-1">LLM Model</label>
     <select id="model" class="bg-gray-800 p-2 rounded"></select>
   </div>
   <div class="mb-4">
-    <span>Credits remaining: </span><span id="credits">-</span>
+    <label class="block mb-1">Temperature: <span id="temp-val">0.7</span></label>
+    <input type="range" id="temperature" min="0" max="1" step="0.1" value="0.7" class="w-full" />
   </div>
   <div class="mb-4">
-    <span>Storage used: </span><span id="storage">-</span>
+    <span>Credits: </span><span id="credits">-</span>/<span id="credit-limit">-</span>
   </div>
+  <div class="mb-4">
+    <span>Storage: </span><span id="storage">-</span>
+  </div>
+  <button id="save" class="bg-green-600 px-4 py-2 rounded mr-2">Save</button>
   <button id="back" class="bg-blue-600 px-4 py-2 rounded">Back</button>
 
 <script>
 async function loadData() {
-  const [modelsRes, statsRes, storageRes] = await Promise.all([
-    fetch('/api/models', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } }),
-    fetch('/api/user/stats', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } }),
-    fetch('/api/user/storage', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } })
+  const [profileRes, modelsRes] = await Promise.all([
+    fetch('/api/profile', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } }),
+    fetch('/api/models', { headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } })
   ]);
+  const profile = await profileRes.json();
   const models = await modelsRes.json();
-  const stats = await statsRes.json();
-  const storage = await storageRes.json();
+  document.getElementById('email').textContent = profile.email;
+  if (profile.created_at) {
+    document.getElementById('created').textContent = new Date(profile.created_at).toLocaleDateString();
+  }
   const select = document.getElementById('model');
   models.forEach(m => {
     const opt = document.createElement('option');
     opt.value = m;
-    opt.textContent = m;
+    opt.textContent = 'Standard LLM module (StoryBlock) Base model';
     select.appendChild(opt);
   });
-  document.getElementById('credits').textContent = stats.credits;
-  document.getElementById('storage').textContent = `${storage.used}/${storage.limit < 0 ? '∞' : storage.limit}`;
+  const proOpt = document.createElement('option');
+  proOpt.textContent = 'Standard LLM module (StoryBlock) Pro model';
+  proOpt.disabled = true;
+  select.appendChild(proOpt);
+  select.value = profile.model;
+  const tempEl = document.getElementById('temperature');
+  tempEl.value = profile.temperature ?? 0.7;
+  document.getElementById('temp-val').textContent = tempEl.value;
+  document.getElementById('credits').textContent = profile.credits < 0 ? '∞' : profile.credits;
+  document.getElementById('credit-limit').textContent = profile.credit_limit < 0 ? '∞' : profile.credit_limit;
+  document.getElementById('storage').textContent = `${profile.storage_used}/${profile.storage_limit < 0 ? '∞' : profile.storage_limit}`;
 }
+
+document.getElementById('temperature').oninput = (e) => {
+  document.getElementById('temp-val').textContent = e.target.value;
+};
+
+document.getElementById('save').onclick = async () => {
+  await fetch('/api/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AuthHelper.getToken() },
+    body: JSON.stringify({
+      model: document.getElementById('model').value,
+      temperature: parseFloat(document.getElementById('temperature').value)
+    })
+  });
+};
 
 document.getElementById('back').onclick = () => { window.location.href = '/editor.html'; };
 

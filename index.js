@@ -15,6 +15,7 @@ if (!JWT_SECRET) {
 }
 const DEFAULT_STORAGE_LIMIT = parseInt(process.env.DEFAULT_STORAGE_LIMIT || '25', 10);
 const DEFAULT_USER_CREDITS = parseInt(process.env.DEFAULT_USER_CREDITS || '20', 10);
+const DEFAULT_TEMPERATURE = parseFloat(process.env.DEFAULT_TEMPERATURE || '0.7');
 const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'nousresearch/deephermes-3-mistral-24b-preview:free';
 const SMTP_HOST = process.env.SMTP_HOST;
 const SMTP_PORT = process.env.SMTP_PORT;
@@ -98,8 +99,8 @@ const useCredit = async (userId) => {
   if (!user) {
     const hashed = await bcrypt.hash('darknet2025', 10);
     await run(
-      'INSERT INTO users(email,password_hash,verified,storage_limit,credits,model) VALUES(?,?,1,?,?,?)',
-      ['admin@darknet.ca', hashed, -1, -1, OPENROUTER_MODEL]
+      'INSERT INTO users(email,password_hash,verified,storage_limit,credits,model,credit_limit,temperature) VALUES(?,?,1,?,?,?,?,?)',
+      ['admin@darknet.ca', hashed, -1, -1, OPENROUTER_MODEL, -1, DEFAULT_TEMPERATURE]
     );
   }
 })();
@@ -116,8 +117,8 @@ app.post('/api/register', async (req, res) => {
   const hashed = await bcrypt.hash(password, 10);
   const code = Math.floor(100000 + Math.random() * 900000).toString();
   await run(
-    'INSERT INTO users(email,password_hash,verification_code,storage_limit,credits,model) VALUES(?,?,?,?,?,?)',
-    [username, hashed, code, DEFAULT_STORAGE_LIMIT, DEFAULT_USER_CREDITS, OPENROUTER_MODEL]
+    'INSERT INTO users(email,password_hash,verification_code,storage_limit,credits,model,credit_limit,temperature) VALUES(?,?,?,?,?,?,?,?)',
+    [username, hashed, code, DEFAULT_STORAGE_LIMIT, DEFAULT_USER_CREDITS, OPENROUTER_MODEL, DEFAULT_USER_CREDITS, DEFAULT_TEMPERATURE]
   );
   if (SMTP_HOST) {
     try {
@@ -163,18 +164,39 @@ app.post('/api/verify', async (req, res) => {
   res.status(400).json({ error: 'invalid code' });
 });
 
-app.get('/api/profile', async (req, res) => {
-  const auth = req.headers.authorization;
-  if (!auth) return res.status(401).json({ error: 'token required' });
-  const token = auth.split(' ')[1];
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    const user = await get('SELECT email FROM users WHERE id=?', [decoded.userId]);
-    if (!user) throw new Error('not found');
-    res.json({ username: user.email });
-  } catch (err) {
-    res.status(401).json({ error: 'invalid token' });
+app.get('/api/profile', authMiddleware, async (req, res) => {
+  const user = await get('SELECT email, created_at, credits, credit_limit, storage_limit, temperature, model FROM users WHERE id=?', [req.user.id]);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const used = await getUserBlockCount(req.user.id);
+  res.json({
+    email: user.email,
+    created_at: user.created_at,
+    credits: user.credits,
+    credit_limit: user.credit_limit,
+    storage_used: used,
+    storage_limit: user.storage_limit,
+    temperature: user.temperature,
+    model: user.model
+  });
+});
+
+app.put('/api/profile', authMiddleware, async (req, res) => {
+  const { model, temperature } = req.body || {};
+  const updates = [];
+  const params = [];
+  if (model != null) {
+    updates.push('model=?');
+    params.push(model);
   }
+  if (temperature != null) {
+    updates.push('temperature=?');
+    params.push(temperature);
+  }
+  if (updates.length) {
+    params.push(req.user.id);
+    await run(`UPDATE users SET ${updates.join(', ')} WHERE id=?`, params);
+  }
+  res.json({ success: true });
 });
 
 app.get('/api/user/storage', authMiddleware, async (req, res) => {
@@ -300,7 +322,8 @@ app.post('/api/blocks/:id/generate', authMiddleware, async (req,res)=>{
     return res.status(403).json({ error: 'out of credits' });
   }
   try {
-    let content = await llm.generateBlock(req.body || {});
+    const prefs = await get('SELECT model, temperature FROM users WHERE id=?', [req.user.id]);
+    let content = await llm.generateBlock({ ...(req.body || {}), model: prefs.model, temperature: prefs.temperature });
     if (content) {
       content = content.replace(/[—–]/g, '');
     }
@@ -326,7 +349,8 @@ app.post('/api/blocks/:id/choices', authMiddleware, async (req,res)=>{
     if (replace === true || replace === 1 || replace === '1') {
       await run('DELETE FROM choices WHERE block_id=?', [req.params.id]);
     }
-    const texts = await llm.generateChoices(req.body || {});
+    const prefs = await get('SELECT model, temperature FROM users WHERE id=?', [req.user.id]);
+    const texts = await llm.generateChoices({ ...(req.body || {}), model: prefs.model, temperature: prefs.temperature });
     const out = [];
     for (const text of texts) {
       await run('INSERT INTO choices(block_id, choice_text) VALUES(?,?)', [req.params.id, text]);

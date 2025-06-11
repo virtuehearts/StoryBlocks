@@ -55,7 +55,7 @@ The project demonstrates how AI generation can power choose-your-own-adventure e
 
 ## Environment variables
 
-See `.env.example` for required variables. `JWT_SECRET` is mandatory. You can also configure `DEFAULT_STORAGE_LIMIT` (story blocks per user) and `DEFAULT_USER_CREDITS` (LLM generations). Admin users have unlimited storage and credits. The optional `OPENROUTER_MODELS` variable can list comma-separated model IDs for the preferences page.
+See `.env.example` for required variables. `JWT_SECRET` is mandatory. You can also configure `DEFAULT_STORAGE_LIMIT` (story blocks per user), `DEFAULT_USER_CREDITS` (LLM generations) and `DEFAULT_TEMPERATURE` (LLM sampling). Admin users have unlimited storage and credits. The optional `OPENROUTER_MODELS` variable can list comma-separated model IDs for the preferences page.
 
 ### Storage usage API
 

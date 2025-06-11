@@ -14,12 +14,18 @@ const init = () => {
       verification_code TEXT,
       storage_limit INTEGER,
       credits INTEGER,
-      model TEXT
+      model TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      temperature REAL DEFAULT 0.7,
+      credit_limit INTEGER
     )`);
     // ensure columns exist in older databases
     db.run('ALTER TABLE users ADD COLUMN storage_limit INTEGER', () => {});
     db.run('ALTER TABLE users ADD COLUMN credits INTEGER', () => {});
     db.run('ALTER TABLE users ADD COLUMN model TEXT', () => {});
+    db.run('ALTER TABLE users ADD COLUMN created_at DATETIME', () => {});
+    db.run('ALTER TABLE users ADD COLUMN temperature REAL DEFAULT 0.7', () => {});
+    db.run('ALTER TABLE users ADD COLUMN credit_limit INTEGER', () => {});
 
     db.run(`CREATE TABLE IF NOT EXISTS stories (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
