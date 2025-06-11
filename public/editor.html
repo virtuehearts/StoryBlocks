@@ -741,6 +741,7 @@ async function exportStory(format) {
       content += `</body></html>`;
       const blob = new Blob([content], { type: 'text/html' });
       downloadFile(blob, `${filename}.html`);
+    }
     // PDF export no longer supported
     notify(`Story exported successfully as ${format.toUpperCase()}`);
   } catch (e) {
