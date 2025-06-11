@@ -878,7 +878,12 @@ async function initEditor() {
     await updateUserInfo();
     await loadStories();
     const btn = document.getElementById('new-story-btn');
-    if (btn) btn.addEventListener('click', createNewStory);
+    if (btn) {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        createNewStory();
+      });
+    }
     setupExportFunctionality();
   } catch (e) {
     notify('Failed to initialize editor: ' + e.message);
