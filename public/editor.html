@@ -212,6 +212,7 @@ function renderStoryDetails(story) {
   const blockControls = document.getElementById('block-controls');
   blockControls.classList.remove('hidden');
   blockControls.innerHTML = `<div class="flex flex-wrap gap-3"><button id="add-block-btn" class="bg-green-600 hover:bg-green-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-plus mr-2"></i>Add Story Block</button><button id="save-story-btn" class="bg-blue-600 hover:bg-blue-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-save mr-2"></i>Save Story</button><button id="export-story-btn" class="bg-purple-600 hover:bg-purple-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-file-export mr-2"></i>Export</button><button id="clear-blocks-btn" class="bg-red-600 hover:bg-red-700 rounded px-4 py-2 text-white font-bold flex items-center"><i class="fas fa-trash-alt mr-2"></i>Clear All Blocks</button></div>`;
+  setupExportFunctionality();
   document.getElementById('story-form').addEventListener('submit', async function(e) {
     e.preventDefault();
     try {
@@ -267,9 +268,6 @@ function renderStoryDetails(story) {
   });
   document.getElementById('save-story-btn').addEventListener('click', function() {
     document.getElementById('story-form').dispatchEvent(new Event('submit'));
-  });
-  document.getElementById('export-story-btn').addEventListener('click', function() {
-    notify('Export functionality coming soon');
   });
   document.getElementById('clear-blocks-btn').addEventListener('click', async function() {
     if (confirm('Are you sure you want to clear all blocks? This cannot be undone.')) {
@@ -704,11 +702,13 @@ async function exportStory(format) {
     if (format === 'text') {
       content = `${story.title}\n\n`;
       content += `Genre: ${story.genre || 'Unknown'}\n`;
+      content += `Writing Style: ${story.writing_style || 'Unknown'}\n`;
+      content += `Perspective: ${story.perspective || 'Unknown'}\n`;
       content += `${story.plot_summary ? 'Plot Summary: ' + story.plot_summary + '\n\n' : ''}`;
       blocks.forEach((block) => {
         if (block.content) {
           const header = block.title ? block.title : `Block ${block.position + 1}`;
-          content += `====== ${header} ======\n\n`;
+          content += `=== ${header} ===\n\n`;
           content += `${block.content}\n\n`;
           if (block.choices && block.choices.length > 0) {
             const sel = block.choices.find(c => c.selected);
