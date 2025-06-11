@@ -704,18 +704,17 @@ async function exportStory(format) {
     if (format === 'text') {
       content = `${story.title}\n\n`;
       content += `Genre: ${story.genre || 'Unknown'}\n`;
-      content += `${story.plot_summary ? 'Plot Summary: ' + story.plot_summary + '\n\n' : ''}\n`;
-      blocks.forEach((block, index) => {
+      content += `${story.plot_summary ? 'Plot Summary: ' + story.plot_summary + '\n\n' : ''}`;
+      blocks.forEach((block) => {
         if (block.content) {
-          content += `--- Block ${index + 1} ---\n\n`;
+          const header = block.title ? block.title : `Block ${block.position + 1}`;
+          content += `====== ${header} ======\n\n`;
           content += `${block.content}\n\n`;
           if (block.choices && block.choices.length > 0) {
-
             const sel = block.choices.find(c => c.selected);
             if (sel) {
-              content += `Choice: ${sel.choice_text}\n\n`;
+              content += `${sel.choice_text}\n\n`;
             }
-
           }
         }
       });
