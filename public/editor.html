@@ -152,7 +152,7 @@ async function selectStory(storyId) {
     notify('Failed to load story: ' + e.message);
   }
 }
-document.getElementById('new-story-btn').addEventListener('click', async function() {
+async function createNewStory() {
   try {
     const newName = 'Story ' + (stories.length + 1).toString().padStart(2, '0');
     const newStory = await EditorAPI.createStory({
@@ -168,7 +168,7 @@ document.getElementById('new-story-btn').addEventListener('click', async functio
   } catch (e) {
     notify('Failed to create story: ' + e.message);
   }
-});
+}
 async function deleteStory(storyId) {
   try {
     await EditorAPI.deleteStory(storyId);
@@ -871,11 +871,13 @@ document.addEventListener('click', async function(event) {
       break;
   }
 });
-  document.addEventListener('DOMContentLoaded', async function() {
+document.addEventListener('DOMContentLoaded', async function() {
     try {
       await waitForAPI();
       await updateUserInfo();
       await loadStories();
+      const btn = document.getElementById('new-story-btn');
+      if (btn) btn.addEventListener('click', createNewStory);
       setupExportFunctionality();
     } catch (e) {
       notify('Failed to initialize editor: ' + e.message);
