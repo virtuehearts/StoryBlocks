@@ -161,7 +161,8 @@ document.getElementById('new-story-btn').addEventListener('click', async functio
       writing_style: 'narrative',
       plot_summary: 'A new adventure',
       pages_per_block: 1,
-      perspective: 'third'
+      perspective: 'third',
+      interactive_mode: true
     });
     await loadStories(newStory.id);
     notify('New story created');
