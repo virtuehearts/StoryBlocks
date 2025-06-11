@@ -1,3 +1,34 @@
+🧠 What is StoryBlocks?
+
+StoryBlocks is an AI-powered creative writing platform designed to help writers overcome blocks, develop story ideas, and build full novellas or novels one "block" at a time. It turns storytelling into a modular, interactive experience powered by language models like OpenRouter and local LLMs — making it perfect for writers who want structure, inspiration, or just a creative push.
+
+Whether you're a novelist struggling with writer's block, a game designer building branching narratives, or just someone who wants to experiment with interactive storytelling, StoryBlocks provides a seamless interface to generate, manage, and evolve your ideas into complete narratives.
+
+Each StoryBlock represents a scene or decision point, helping you sculpt your narrative path piece by piece. Choose from different genres and styles, guide the AI with prompts, and shape your story as a linear tale or branching epic.
+✨ Why Use StoryBlocks?
+
+    Break through creative blocks
+    Let the AI give you a head start when the blank page feels too heavy.
+
+    Modular storytelling
+    Build stories block-by-block, making editing and idea expansion easier.
+
+    Branching narratives
+    Create interactive fiction with two-choice decision trees, perfect for choose-your-own-adventure formats.
+
+    Publish-ready pipeline (coming soon)
+    After writing, submit your story to the public StoryBlocks Feature Site, where others can vote, comment, and explore your work.
+
+    AI-generated book covers
+    Generate stunning book cover art using AI image generation tools.
+
+    Future: On-chain storytelling
+    Finalized works can be minted immutably to the blockchain (optional), allowing you to preserve and share your stories forever.
+
+StoryBlocks isn’t just a tool. It’s a creative companion designed to help you think less about the struggle of writing and more about the joy of storytelling.
+
+
+
 # StoryBlocks API overview
 
 Simple node service to generate story blocks using OpenRouter LLM or an optional local LLM.
