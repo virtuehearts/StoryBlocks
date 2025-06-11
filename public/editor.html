@@ -459,7 +459,8 @@ async function editBlock(blockId, currentContent) {
     const block = blocks.find(b => b.id == blockId);
     if (!block) throw new Error('Block not found');
     const currentTitle = block.title || `Block ${String(block.position + 1).padStart(2, '0')}`;
-    const modalHTML = `<div id="edit-modal" class="fixed inset-0 flex items-center justify-center z-50"><div class="absolute inset-0 bg-black opacity-75"></div><div class="bg-gray-800 rounded-lg p-6 w-3/4 max-w-4xl z-10 relative"><h2 class="text-xl font-semibold mb-4">Edit Block</h2><div class="mb-4"><label for="block-title-editor" class="block text-sm font-medium text-gray-400 mb-1">Block Title</label><input type="text" id="block-title-editor" value="${currentTitle}" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></div><div class="mb-4"><label for="block-content-editor" class="block text-sm font-medium text-gray-400 mb-1">Block Content</label><textarea id="block-content-editor" rows="10" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${currentContent || ''}</textarea></div><div class="mb-4 flex items-center"><input type="checkbox" id="regen-choices" class="mr-2"><label for="regen-choices" class="text-sm text-gray-300">Regenerate choices after saving</label></div><div class="flex justify-end space-x-3"><button id="cancel-edit" class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500">Cancel</button><button id="save-block" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" data-block-id="${blockId}">Save Changes</button></div></div></div>`;
+    const hasSelected = block.choices && block.choices.some(c => c.selected);
+    const modalHTML = `<div id="edit-modal" class="fixed inset-0 flex items-center justify-center z-50"><div class="absolute inset-0 bg-black opacity-75"></div><div class="bg-gray-800 rounded-lg p-6 w-3/4 max-w-4xl z-10 relative"><h2 class="text-xl font-semibold mb-4">Edit Block</h2><div class="mb-4"><label for="block-title-editor" class="block text-sm font-medium text-gray-400 mb-1">Block Title</label><input type="text" id="block-title-editor" value="${currentTitle}" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></div><div class="mb-4"><label for="block-content-editor" class="block text-sm font-medium text-gray-400 mb-1">Block Content</label><textarea id="block-content-editor" rows="10" class="w-full px-3 py-2 bg-gray-700 text-white border border-gray-600 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">${currentContent || ''}</textarea></div><div class="mb-4 flex items-center"><input type="checkbox" id="regen-choices" class="mr-2"><label for="regen-choices" class="text-sm text-gray-300">Regenerate choices after saving</label></div><div class="flex justify-end space-x-3"><button id="cancel-edit" class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500">Cancel</button><button id="save-block" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" data-block-id="${blockId}" data-has-selected="${hasSelected ? '1' : '0'}">Save Changes</button></div></div></div>`;
     const modalContainer = document.createElement('div');
     modalContainer.id = 'edit-modal-container';
     modalContainer.innerHTML = modalHTML;
@@ -471,6 +472,7 @@ async function editBlock(blockId, currentContent) {
     });
     const saveButton = document.getElementById('save-block');
     saveButton.setAttribute('data-block-id', blockId);
+    saveButton.setAttribute('data-has-selected', hasSelected ? '1' : '0');
 
     // saveButton click handler defined in global delegation
   } catch (e) {
@@ -499,7 +501,7 @@ async function deleteBlock(blockId) {
     await loadBlocks(selectedStoryId, true);
   }
 }
-async function generateChoices(blockId) {
+async function generateChoices(blockId, replace = false) {
   try {
     const blockElement = document.querySelector(`.block-item[data-id="${blockId}"]`);
     if (!blockElement) throw new Error('Block element not found');
@@ -524,7 +526,8 @@ async function generateChoices(blockId) {
       plot_summary: story.plot_summary,
       title: story.title,
       block_content: block.content,
-      previous_block_content: previousBlockContent
+      previous_block_content: previousBlockContent,
+      replace: replace ? 1 : 0
     };
     await EditorAPI.generateChoices(blockId, params);
     await loadBlocks(selectedStoryId);
@@ -747,13 +750,18 @@ document.addEventListener('click', async function(event) {
     const newTitle = document.getElementById('block-title-editor').value;
     const newContent = document.getElementById('block-content-editor').value || '';
     const regen = document.getElementById('regen-choices').checked;
+    const hasSelected = saveBtn.getAttribute('data-has-selected') === '1';
+    if (regen && hasSelected) {
+      const ok = confirm('Regenerating choices may break the continuity of later blocks. Continue?');
+      if (!ok) return;
+    }
     const container = document.getElementById('edit-modal-container');
     if (container) document.body.removeChild(container);
     try {
       const result = await EditorAPI.updateBlock(blockIdToSave, { title: newTitle, content: newContent });
       await loadBlocks(selectedStoryId, true);
       if (regen) {
-        await generateChoices(blockIdToSave);
+        await generateChoices(blockIdToSave, true);
       }
       notify('Block updated successfully');
     } catch (error) {
