@@ -872,18 +872,23 @@ document.addEventListener('click', async function(event) {
       break;
   }
 });
-document.addEventListener('DOMContentLoaded', async function() {
-    try {
-      await waitForAPI();
-      await updateUserInfo();
-      await loadStories();
-      const btn = document.getElementById('new-story-btn');
-      if (btn) btn.addEventListener('click', createNewStory);
-      setupExportFunctionality();
-    } catch (e) {
-      notify('Failed to initialize editor: ' + e.message);
-    }
-});
+async function initEditor() {
+  try {
+    await waitForAPI();
+    await updateUserInfo();
+    await loadStories();
+    const btn = document.getElementById('new-story-btn');
+    if (btn) btn.addEventListener('click', createNewStory);
+    setupExportFunctionality();
+  } catch (e) {
+    notify('Failed to initialize editor: ' + e.message);
+  }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initEditor);
+} else {
+  initEditor();
+}
 </script>
 </body>
 </html>
