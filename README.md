@@ -64,7 +64,7 @@ The project demonstrates how AI generation can power choose-your-own-adventure e
 
 ## Features
 
-- JWT-based authentication with email verification (admin@darknet.ca / darknet2025 seeded on startup)
+- JWT-based authentication with email verification (optional admin can be seeded via `ADMIN_EMAIL` and `ADMIN_PASSWORD`)
 - SQLite persistence for users, stories, blocks, and choices
 - Storage and credit limits per user, with APIs to check usage
 - Editor UI for creating stories and generating blocks with two short choices
@@ -89,7 +89,7 @@ The project demonstrates how AI generation can power choose-your-own-adventure e
 
 ## Environment variables
 
-See `.env.example` for required variables. `JWT_SECRET` is mandatory. You can also configure `DEFAULT_STORAGE_LIMIT` (story blocks per user), `DEFAULT_USER_CREDITS` (LLM generations) and `DEFAULT_TEMPERATURE` (LLM sampling). Admin users have unlimited storage and credits. The optional `OPENROUTER_MODELS` variable can list comma-separated model IDs for the preferences page.
+See `.env.example` for required variables. `JWT_SECRET` is mandatory. You can also configure `DEFAULT_STORAGE_LIMIT` (story blocks per user), `DEFAULT_USER_CREDITS` (LLM generations) and `DEFAULT_TEMPERATURE` (LLM sampling). Admin users have unlimited storage and credits. An admin account can be seeded by providing `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The optional `OPENROUTER_MODELS` variable can list comma-separated model IDs for the preferences page.
 
 ### Storage usage API
 
