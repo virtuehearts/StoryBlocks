@@ -17,7 +17,8 @@ const init = () => {
       model TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       temperature REAL DEFAULT 0.7,
-      credit_limit INTEGER
+      credit_limit INTEGER,
+      locked INTEGER DEFAULT 0
     )`);
     // ensure columns exist in older databases
     db.run('ALTER TABLE users ADD COLUMN storage_limit INTEGER', () => {});
@@ -25,7 +26,8 @@ const init = () => {
     db.run('ALTER TABLE users ADD COLUMN model TEXT', () => {});
     db.run('ALTER TABLE users ADD COLUMN created_at DATETIME', () => {});
     db.run('ALTER TABLE users ADD COLUMN temperature REAL DEFAULT 0.7', () => {});
-    db.run('ALTER TABLE users ADD COLUMN credit_limit INTEGER', () => {});
+      db.run('ALTER TABLE users ADD COLUMN credit_limit INTEGER', () => {});
+      db.run('ALTER TABLE users ADD COLUMN locked INTEGER DEFAULT 0', () => {});
 
     db.run(`CREATE TABLE IF NOT EXISTS stories (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

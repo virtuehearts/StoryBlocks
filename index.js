@@ -21,6 +21,7 @@ const SMTP_HOST = process.env.SMTP_HOST;
 const SMTP_PORT = process.env.SMTP_PORT;
 const SMTP_USER = process.env.SMTP_USER;
 const SMTP_PASS = process.env.SMTP_PASS;
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
 
 const app = express();
 app.use(express.json());
@@ -94,16 +95,22 @@ const useCredit = async (userId) => {
   return true;
 };
 
+const isAdmin = (user) => ADMIN_EMAIL && user && user.email === ADMIN_EMAIL;
+
+const adminMiddleware = (req, res, next) => {
+  if (!isAdmin(req.user)) return res.status(403).json({ error: 'forbidden' });
+  next();
+};
+
 (async () => {
-  const adminEmail = process.env.ADMIN_EMAIL;
   const adminPassword = process.env.ADMIN_PASSWORD;
-  if (!adminEmail || !adminPassword) return;
-  const user = await get('SELECT * FROM users WHERE email=?', [adminEmail]);
+  if (!ADMIN_EMAIL || !adminPassword) return;
+  const user = await get('SELECT * FROM users WHERE email=?', [ADMIN_EMAIL]);
   if (!user) {
     const hashed = await bcrypt.hash(adminPassword, 10);
     await run(
       'INSERT INTO users(email,password_hash,verified,storage_limit,credits,model,credit_limit,temperature) VALUES(?,?,1,?,?,?,?,?)',
-      [adminEmail, hashed, -1, -1, OPENROUTER_MODEL, -1, DEFAULT_TEMPERATURE]
+      [ADMIN_EMAIL, hashed, -1, -1, OPENROUTER_MODEL, -1, DEFAULT_TEMPERATURE]
     );
   }
 })();
@@ -144,6 +151,9 @@ app.post('/api/login', async (req, res) => {
   if (!user) {
     return res.status(401).json({ error: 'invalid credentials' });
   }
+  if (user.locked) {
+    return res.status(401).json({ error: 'account locked' });
+  }
   const match = await bcrypt.compare(password, user.password_hash);
   if (!match) {
     return res.status(401).json({ error: 'invalid credentials' });
@@ -179,7 +189,8 @@ app.get('/api/profile', authMiddleware, async (req, res) => {
     storage_used: used,
     storage_limit: user.storage_limit,
     temperature: user.temperature,
-    model: user.model
+    model: user.model,
+    is_admin: isAdmin({ email: user.email })
   });
 });
 
@@ -218,6 +229,46 @@ app.get('/api/models', authMiddleware, async (req, res) => {
     ? process.env.OPENROUTER_MODELS.split(',').map(s => s.trim()).filter(Boolean)
     : [OPENROUTER_MODEL];
   res.json(models);
+});
+
+// Admin APIs
+app.get('/api/admin/users', authMiddleware, adminMiddleware, async (req, res) => {
+  const users = await all('SELECT id, email, verified, credits, credit_limit, storage_limit, locked FROM users');
+  for (const u of users) {
+    u.storage_used = await getUserBlockCount(u.id);
+  }
+  res.json(users);
+});
+
+app.post('/api/admin/users/:id/verify', authMiddleware, adminMiddleware, async (req, res) => {
+  await run('UPDATE users SET verified=1 WHERE id=?', [req.params.id]);
+  res.json({ success: true });
+});
+
+app.post('/api/admin/users/:id/reset-password', authMiddleware, adminMiddleware, async (req, res) => {
+  const pass = Math.random().toString(36).slice(-8);
+  const hashed = await bcrypt.hash(pass, 10);
+  await run('UPDATE users SET password_hash=? WHERE id=?', [hashed, req.params.id]);
+  const user = await get('SELECT email FROM users WHERE id=?', [req.params.id]);
+  if (user && SMTP_HOST) {
+    try {
+      await transporter.sendMail({
+        from: `StoryBlocks <${SMTP_USER}>`,
+        to: user.email,
+        subject: 'Password reset',
+        text: `Your new password is ${pass}`
+      });
+    } catch (err) {
+      console.error('Email error:', err);
+    }
+  }
+  res.json({ success: true });
+});
+
+app.post('/api/admin/users/:id/lock', authMiddleware, adminMiddleware, async (req, res) => {
+  const { locked } = req.body || {};
+  await run('UPDATE users SET locked=? WHERE id=?', [locked ? 1 : 0, req.params.id]);
+  res.json({ success: true });
 });
 
 // Story CRUD
