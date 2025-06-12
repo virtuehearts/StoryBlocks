@@ -1,10 +1,11 @@
 ## 🧠 What is StoryBlocks?
 
-StoryBlocks is an AI-powered creative writing platform designed to help writers overcome blocks, develop story ideas, and build full novellas or novels one "block" at a time. It turns storytelling into a modular, interactive experience powered by language models like OpenRouter and local LLMs — making it perfect for writers who want structure, inspiration, or just a creative push.
+StoryBlocks is an AI-powered creative writing platform designed to help writers overcome blocks, develop story ideas, and build full novellas or novels one "block" at a time. It turns storytelling into a modular, interactive experience powered by language models like OpenRouter and local LLMs,  making it perfect for writers who want structure, inspiration, or just a creative push.
 
 Whether you're a novelist struggling with writer's block, a game designer building branching narratives, or just someone who wants to experiment with interactive storytelling, StoryBlocks provides a seamless interface to generate, manage, and evolve your ideas into complete narratives.
 
-Each StoryBlock represents a scene or decision point, helping you sculpt your narrative path piece by piece. Choose from different genres and styles, guide the AI with prompts, and shape your story as a linear tale or branching epic.
+Each StoryBlock represents a scene or decision point, helping you sculpt your narrative path piece by piece. Choose from different genres and styles, guide the AI with prompts, and shape your story as a linear tale or branching epic, once your done you can export them all in one compiled text file / html file..
+
 ## ✨ Why Use StoryBlocks?
 
     Break through creative blocks
