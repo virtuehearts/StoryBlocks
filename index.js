@@ -95,12 +95,15 @@ const useCredit = async (userId) => {
 };
 
 (async () => {
-  const user = await get('SELECT * FROM users WHERE email=?', ['admin@darknet.ca']);
+  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) return;
+  const user = await get('SELECT * FROM users WHERE email=?', [adminEmail]);
   if (!user) {
-    const hashed = await bcrypt.hash('darknet2025', 10);
+    const hashed = await bcrypt.hash(adminPassword, 10);
     await run(
       'INSERT INTO users(email,password_hash,verified,storage_limit,credits,model,credit_limit,temperature) VALUES(?,?,1,?,?,?,?,?)',
-      ['admin@darknet.ca', hashed, -1, -1, OPENROUTER_MODEL, -1, DEFAULT_TEMPERATURE]
+      [adminEmail, hashed, -1, -1, OPENROUTER_MODEL, -1, DEFAULT_TEMPERATURE]
     );
   }
 })();
