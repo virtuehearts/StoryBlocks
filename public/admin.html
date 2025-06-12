@@ -29,7 +29,8 @@ async function loadUsers() {
       <div>
         <button class="verify bg-green-600 px-2 py-1 rounded mr-1" data-id="${u.id}">Verify</button>
         <button class="reset bg-yellow-600 px-2 py-1 rounded mr-1" data-id="${u.id}">Reset Password</button>
-        <button class="lock bg-red-600 px-2 py-1 rounded" data-id="${u.id}" data-locked="${u.locked}">${u.locked ? 'Unlock' : 'Lock'}</button>
+        <button class="boost bg-purple-600 px-2 py-1 rounded mr-1" data-id="${u.id}">Boost</button>
+        <button class="lock bg-red-600 px-2 py-1 rounded" data-id="${u.id}" data-locked="${u.locked ? 'true' : 'false'}">${u.locked ? 'Unlock' : 'Lock'}</button>
       </div>`;
     container.appendChild(div);
   });
@@ -48,9 +49,14 @@ document.addEventListener('click', async (e) => {
     await fetch(`/api/admin/users/${id}/reset-password`, {method:'POST', headers:{Authorization:'Bearer '+AuthHelper.getToken()}});
     notify('Password reset');
   } else if (e.target.classList.contains('lock')) {
-    const locked = e.target.getAttribute('data-locked') === 'true';
+    const lockedAttr = e.target.getAttribute('data-locked');
+    const locked = lockedAttr === 'true';
     await fetch(`/api/admin/users/${id}/lock`, {method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+AuthHelper.getToken()}, body: JSON.stringify({locked: !locked})});
     notify(locked ? 'User unlocked' : 'User locked');
+    location.reload();
+  } else if (e.target.classList.contains('boost')) {
+    await fetch(`/api/admin/users/${id}/boost`, {method:'POST', headers:{Authorization:'Bearer '+AuthHelper.getToken()}});
+    notify('User boosted');
     location.reload();
   }
 });

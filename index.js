@@ -271,6 +271,11 @@ app.post('/api/admin/users/:id/lock', authMiddleware, adminMiddleware, async (re
   res.json({ success: true });
 });
 
+app.post('/api/admin/users/:id/boost', authMiddleware, adminMiddleware, async (req, res) => {
+  await run('UPDATE users SET storage_limit=?, credits=?, credit_limit=? WHERE id=?', [100, 250, 250, req.params.id]);
+  res.json({ success: true });
+});
+
 // Story CRUD
 app.get('/api/stories', authMiddleware, async (req, res) => {
   db.all('SELECT *, (SELECT COUNT(*) FROM blocks WHERE story_id=stories.id) AS block_count FROM stories WHERE user_id=?', [req.user.id], (err, rows) => {
