@@ -90,6 +90,7 @@ The project demonstrates how AI generation can power choose-your-own-adventure e
 ## Environment variables
 
 See `.env.example` for required variables. `JWT_SECRET` is mandatory. You can also configure `DEFAULT_STORAGE_LIMIT` (story blocks per user), `DEFAULT_USER_CREDITS` (LLM generations) and `DEFAULT_TEMPERATURE` (LLM sampling). Admin users have unlimited storage and credits. An admin account can be seeded by providing `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The optional `OPENROUTER_MODELS` variable can list comma-separated model IDs for the preferences page.
+To enable credit purchases, set `BOOST_CHECKOUT_URL` to your Stripe payment link. When users complete payment they receive 250 credits and 100 additional storage slots.
 
 ### Storage usage API
 
