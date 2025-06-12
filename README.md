@@ -40,12 +40,14 @@ Other providers to be added later on, maybe OpenAI directly will be added, as we
 npm install
 cp .env.example .env # edit with your API key
 npm start
+# or directly
+node index.js
 ```
 
 ## API
 
 - `POST /api/blocks/:id/generate` with JSON `{ "prompt": "..." }`.
-  Requires user to have credits. Generated text is stored in SQLite `story.db`.
+  Requires user to have credits. Generated text is stored in SQLite `storyblocks.db`.
 
 ## Configuration
 
