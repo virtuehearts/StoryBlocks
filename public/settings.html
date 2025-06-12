@@ -27,6 +27,7 @@
     <span>Storage: </span><span id="storage">-</span>
   </div>
   <button id="save" class="bg-green-600 px-4 py-2 rounded mr-2">Save</button>
+  <button id="admin" class="bg-purple-600 px-4 py-2 rounded mr-2 hidden">Admin Panel</button>
   <button id="back" class="bg-blue-600 px-4 py-2 rounded">Back</button>
 
 <script>
@@ -38,6 +39,9 @@ async function loadData() {
   const profile = await profileRes.json();
   const models = await modelsRes.json();
   document.getElementById('email').textContent = profile.email;
+  if (profile.is_admin) {
+    document.getElementById('admin').classList.remove('hidden');
+  }
   if (profile.created_at) {
     document.getElementById('created').textContent = new Date(profile.created_at).toLocaleDateString();
   }
@@ -82,6 +86,7 @@ document.getElementById('save').onclick = async () => {
 };
 
 document.getElementById('back').onclick = () => { window.location.href = '/editor.html'; };
+document.getElementById('admin').onclick = () => { window.location.href = '/admin.html'; };
 
 loadData().catch(e => console.error(e));
 </script>
