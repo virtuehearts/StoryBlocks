@@ -23,6 +23,9 @@
   <div class="mb-4">
     <span>Credits: </span><span id="credits">-</span>/<span id="credit-limit">-</span>
   </div>
+  <button id="buyCredits" class="bg-yellow-500 px-4 py-2 rounded hidden">
+    Buy Credits
+  </button>
   <div class="mb-4">
     <span>Storage: </span><span id="storage">-</span>
   </div>
@@ -41,6 +44,9 @@ async function loadData() {
   document.getElementById('email').textContent = profile.email;
   if (profile.is_admin) {
     document.getElementById('admin').classList.remove('hidden');
+  }
+  if (!profile.is_admin) {
+    document.getElementById('buyCredits').classList.remove('hidden');
   }
   if (profile.created_at) {
     document.getElementById('created').textContent = new Date(profile.created_at).toLocaleDateString();
@@ -87,6 +93,23 @@ document.getElementById('save').onclick = async () => {
 
 document.getElementById('back').onclick = () => { window.location.href = '/editor.html'; };
 document.getElementById('admin').onclick = () => { window.location.href = '/admin.html'; };
+document.getElementById('buyCredits').onclick = async () => {
+  const res = await fetch('/api/purchase/checkout', {
+    headers: { Authorization: 'Bearer ' + AuthHelper.getToken() }
+  });
+  if (res.ok) {
+    const data = await res.json();      // expects { url: "https://..." }
+    window.location.href = data.url;
+  } else {
+    notify('Failed to start purchase');
+  }
+};
+
+if (new URLSearchParams(location.search).get('paid') === '1') {
+  fetch('/api/purchase/boost', { method: 'POST', headers: { Authorization: 'Bearer ' + AuthHelper.getToken() } })
+    .then(() => notify('Thanks for your purchase!'))
+    .catch(() => notify('Purchase applied, but an error occurred'));
+}
 
 loadData().catch(e => console.error(e));
 </script>

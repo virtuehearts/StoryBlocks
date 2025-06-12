@@ -22,6 +22,7 @@ const SMTP_PORT = process.env.SMTP_PORT;
 const SMTP_USER = process.env.SMTP_USER;
 const SMTP_PASS = process.env.SMTP_PASS;
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+const BOOST_CHECKOUT_URL = process.env.BOOST_CHECKOUT_URL;
 
 const app = express();
 app.use(express.json());
@@ -229,6 +230,18 @@ app.get('/api/models', authMiddleware, async (req, res) => {
     ? process.env.OPENROUTER_MODELS.split(',').map(s => s.trim()).filter(Boolean)
     : [OPENROUTER_MODEL];
   res.json(models);
+});
+
+app.get('/api/purchase/checkout', authMiddleware, (req, res) => {
+  if (!BOOST_CHECKOUT_URL) {
+    return res.status(500).json({ error: 'checkout not configured' });
+  }
+  res.json({ url: BOOST_CHECKOUT_URL });
+});
+
+app.post('/api/purchase/boost', authMiddleware, async (req, res) => {
+  await run('UPDATE users SET storage_limit=?, credits=?, credit_limit=? WHERE id=?', [100, 250, 250, req.user.id]);
+  res.json({ success: true });
 });
 
 // Admin APIs
