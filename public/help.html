@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>StoryBlocks™ Help</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #010e1a;
+      color: #ffffff;
+      font-family: 'Courier New', Courier, monospace;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      background-color: #000000;
+      border-bottom: 1px solid #24B7AF;
+    }
+
+    .logo {
+      font-size: 1.2rem;
+      color: #24B7AF;
+      font-weight: bold;
+    }
+
+    .logo::after {
+      content: '_';
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    nav a {
+      margin-left: 1.5rem;
+      color: #24B7AF;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    nav a:hover {
+      text-decoration: underline;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 4rem 2rem 2rem;
+      background: radial-gradient(circle, #021d36 0%, #010e1a 100%);
+    }
+
+    .hero h1 {
+      font-size: 2.5rem;
+      color: #24B7AF;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero p {
+      font-size: 1.1rem;
+      max-width: 820px;
+      margin: 0 auto 1.5rem;
+      line-height: 1.6;
+      color: #cccccc;
+    }
+
+    a {
+      color: #24B7AF;
+    }
+
+    footer {
+      padding: 2rem;
+      text-align: center;
+      font-size: 0.9rem;
+      color: #555;
+    }
+
+    .terminal {
+      background-color: #000000;
+      padding: 1rem 2rem;
+      border-radius: 8px;
+      border: 1px solid #24B7AF;
+      color: #00ffd5;
+      font-family: monospace;
+      box-shadow: 0 0 10px rgba(0, 255, 213, 0.3);
+      max-width: 700px;
+      margin: 2rem auto;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">StoryBlocks™</div>
+    <nav>
+      <a href="/index.html">Home</a>
+      <a href="/login.html">Login</a>
+      <a href="/register.html">Register</a>
+      <a href="/help.html">Help</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Need Help? We've Got You.</h1>
+    <p>
+      Welcome to the official help page for <strong>StoryBlocks™</strong> — your creative companion in the world of storytelling. Whether you’re a novelist, a game writer, or someone staring at a blank page wondering what comes next, StoryBlocks™ is designed to keep your imagination flowing.
+    </p>
+    <p>
+      We understand how hard it is to start writing — or keep going when ideas run dry. That’s why we built a powerful narrative engine that transforms your ideas into scenes, helps you develop storylines, and gives structure to your creativity. With StoryBlocks™, you can clear writer’s block, create branching story paths, and generate engaging plots — all without pressure or complexity.
+    </p>
+    <p>
+      Every story begins with a single block. Each “StoryBlock” is a modular unit — a building block of your tale. Stack them, branch them, rewrite them. Whether you’re writing a nonlinear visual novel or a classic hero’s journey, StoryBlocks™ makes it intuitive to manage your universe.
+    </p>
+    <p>
+       <strong>No subscriptions. Ever.</strong><br>
+      StoryBlocks™ is free to use. For real. But if you'd like to supercharge your writing, a one-time <strong>$3 Boost</strong> gives you:
+      <br><br>
+      – 250 additional credits<br>
+      – 100 more storage blocks<br><br>
+      No recurring charges, no hidden fees. Just more room to create.
+    </p>
+    <p>
+       <strong>Coming soon:</strong><br>
+      Our new <strong>StoryBlocks™ Publisher</strong> will let you export your story as a professional-grade PDF — complete with AI-generated book covers, clean layout, and shareable formatting. All boost users will get early access when it launches.
+    </p>
+    <p>
+       <strong>Need help?</strong><br>
+      For billing questions, abuse concerns, technical support, or partnership inquiries, contact us directly at:<br><br>
+      <a href="mailto:support@storyblocks.me">support@storyblocks.me</a>
+    </p>
+    <p>
+      Thank you for choosing StoryBlocks™ — where ideas take form, one block at a time.
+    </p>
+  </section>
+
+  <div class="terminal">
+    [ SYSTEM MESSAGE: help_screen_loaded ]<br>
+    > Analyzing support protocols...<br>
+    > Boost option active: $3 = 250 credits + 100 blocks<br>
+    > Publisher mode: launching soon...<br>
+    > For support email: support@storyblocks.me<br>
+    > End of transmission.
+  </div>
+
+  <footer>
+    &copy; 2025 StoryBlocks™ — Made for writers, dreamers, and digital storytellers.
+  </footer>
+</body>
+</html>
