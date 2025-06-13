@@ -33,7 +33,13 @@ async function sendChat(messages, model = OPENROUTER_MODEL, temperature = 0.7) {
     headers,
     body: JSON.stringify({ model, messages, temperature })
   });
-  const data = await res.json();
+  const raw = await res.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON from OpenRouter: ${raw}`);
+  }
   if (!res.ok) {
     throw new Error(data.error?.message || `OpenRouter error: ${res.status}`);
   }
