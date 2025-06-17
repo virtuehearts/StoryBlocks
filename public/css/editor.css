@@ -1,1 +1,6 @@
 /* placeholder styles */
+
+/* Smooth sidebar animation */
+#sidebar {
+  transition: transform 0.3s ease;
+}
