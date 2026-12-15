@@ -72,6 +72,10 @@ and [GitHub Pages](https://virtuehearts.github.io/StoryBlocks/).
 
 ## The CETI family
 
+<img src="docs/artwork/ceti-family.webp" width="420" alt="Mya at the JERO-NODE CORE — one core reflected in every chamber">
+
+*Mya at the JERO-NODE CORE: one core, reflected in every chamber. The mirrors check each other.*
+
 One identity format, one ledger format, every release linked:
 
 - [CETI plantlab](https://ceti.darknet.ca/plantlab/) — the greenhouse
