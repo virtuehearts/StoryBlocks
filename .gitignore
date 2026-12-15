@@ -1,5 +1,4 @@
-.env
-story.db
-node_modules/
-
 storyblocks.db
+.env
+node_modules/
+__pycache__/
