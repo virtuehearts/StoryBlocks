@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050a0b"><meta name="description" content="StoryBlocks — self-hosted story writing on the CETI regula_core substrate. Build branching narratives block by block; every block sealed by your node identity. No accounts, no server."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060b0e'/%3E%3Ctext x='4' y='22' font-family='monospace' font-size='18' fill='%23a6efae'%3E%3E_%3C/text%3E%3C/svg%3E"><title>StoryBlocks — CETI Edition</title><style>
+*{box-sizing:border-box}html,body{margin:0;background:#050a0b;color:#d8e6d5;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+a{color:#a6efae}button{background:#0b1512;color:#a6efae;border:1px solid #2a4a3a;padding:7px 10px;cursor:pointer;font:inherit;font-size:12px}button:hover{background:#123024}button.primary{background:#173d28;color:#eaffef}
+input,select,textarea{background:#08110d;color:#e6f5e2;border:1px solid #2a4a3a;padding:7px;font:inherit;width:100%}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1d3329;flex-wrap:wrap;gap:8px}
+.brand{font-size:20px;letter-spacing:2px;color:#eaffef}.eyebrow{font-size:10px;letter-spacing:3px;color:#7fae8c}
+main{display:grid;grid-template-columns:280px 1fr 300px;gap:12px;padding:12px;max-width:1500px;margin:0 auto}
+.panel{border:1px solid #1d3329;background:#071009;margin-bottom:12px}.panelhead{padding:8px 10px;border-bottom:1px solid #1d3329;font-size:11px;letter-spacing:2px;color:#a6efae}.panelbody{padding:10px}
+.storyItem{border:1px solid #1d3329;padding:8px;margin-bottom:8px;cursor:pointer}.storyItem.active{border-color:#a6efae;background:#0b1a10}.storyItem b{color:#eaffef}
+.sub{color:#8fb59b;font-size:12px}.meter{display:flex;justify-content:space-between;gap:8px;margin:4px 0;font-size:12px}.meter b{color:#eaffef;word-break:break-all;text-align:right}
+#reader{min-height:300px}.block{border-left:3px solid #2a4a3a;padding:8px 12px;margin:10px 0;background:#08130c}.block h3{margin:2px 0 6px;color:#eaffef;font-size:14px}.block p{white-space:pre-wrap;line-height:1.55;margin:6px 0}
+.choiceRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.choiceRow button{flex:1;text-align:left}
+.chosenTag{color:#e8b97c;font-size:11px}.sealTag{color:#5f8a6d;font-size:11px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
+#log{max-height:180px;overflow:auto;font-size:12px;white-space:pre-wrap;color:#9fd3ab}
+label{font-size:11px;letter-spacing:1px;color:#7fae8c;display:block;margin:8px 0 3px}
+footer{padding:12px 16px;color:#5f8a6d;font-size:12px;border-top:1px solid #1d3329;text-align:center}
+@media(max-width:1000px){main{grid-template-columns:1fr}#colStory{order:-1}}
+</style></head><body>
+<header><div><div class="eyebrow">DARKNET.CA LABS / CETI EDITION</div><div class="brand">STORYBLOCKS</div></div><div class="sub" id="nodeStatus">node: —</div></header>
+<main>
+<section id="colList">
+<div class="panel"><div class="panelhead">STORIES</div><div class="panelbody"><div id="storyList"></div></div></div>
+<div class="panel"><div class="panelhead">NEW STORY</div><div class="panelbody">
+<label>TITLE</label><input id="nsTitle" maxlength="80" placeholder="The Last Ferry">
+<label>GENRE</label><select id="nsGenre"></select>
+<label>WRITING STYLE</label><input id="nsStyle" maxlength="120" placeholder="quiet, rain-soaked, first person">
+<label>PLOT SUMMARY</label><textarea id="nsPlot" rows="3" maxlength="600" placeholder="Mara keeps the lighthouse on a coast that is forgetting its shape…"></textarea>
+<label>PERSPECTIVE</label><select id="nsPersp"><option value="third">Third person</option><option value="first">First person</option><option value="second">Second person</option></select>
+<label>PAGES PER BLOCK (1–10)</label><input id="nsPages" type="number" min="1" max="10" value="1">
+<div class="row"><button class="primary" id="nsCreate">CREATE STORY</button></div>
+</div></div>
+</section>
+<section id="colStory">
+<div class="panel"><div class="panelhead" id="storyHead">NO STORY OPEN</div><div class="panelbody">
+<div id="reader"><p class="sub">Create a story or open one from the list. Every block you write or generate is sealed by your node identity — authorship you can prove, on a chain anyone can verify.</p></div>
+<div id="actions" hidden>
+<div class="row"><button class="primary" id="genBtn">GENERATE NEXT BLOCK</button><button id="writeBtn">WRITE IT MYSELF</button></div>
+<div id="writeBox" hidden><label>BLOCK TITLE</label><input id="wbTitle" maxlength="90"><label>CONTENT</label><textarea id="wbContent" rows="6"></textarea><label>CHOICE A</label><input id="wbA" maxlength="120"><label>CHOICE B</label><input id="wbB" maxlength="120"><div class="row"><button class="primary" id="wbSave">SEAL BLOCK</button></div></div>
+<div class="row"><button id="exportText">EXPORT TEXT</button><button id="exportBundle">EXPORT BUNDLE (PROOF)</button><button id="verifyBtn">VERIFY STORY</button></div>
+<div class="row"><button id="importBtn">IMPORT BUNDLE</button><button id="deleteBtn">DELETE STORY</button></div>
+<input type="file" id="importFile" accept=".json" hidden>
+</div>
+</div></div>
+<div class="panel"><div class="panelhead">CONSOLE</div><div class="panelbody"><div id="log"></div></div></div>
+</section>
+<aside>
+<div class="panel"><div class="panelhead">NODE IDENTITY / REGULA_CORE</div><div class="panelbody">
+<div class="meter"><span>NODE</span><b id="nodeId">—</b></div>
+<div class="meter"><span>FINGERPRINT</span><b id="nodeFp">—</b></div>
+<div class="meter"><span>BTC ADDRESS</span><b id="nodeBtc">—</b></div>
+<div class="meter"><span>CHAIN HEIGHT</span><b id="chainHeight">0</b></div>
+<p class="sub" id="chainStatus">regula_core: —</p>
+<div class="row"><button id="saveIdentity">SAVE identity.dat</button><button id="loadIdentity">LOAD identity.dat</button></div>
+<div class="row"><button id="exportChain">EXPORT CHAIN</button><button id="importChain">IMPORT CHAIN</button></div>
+<input type="file" id="identityFile" accept=".dat,.json" hidden><input type="file" id="chainFile" accept=".json" hidden>
+</div></div>
+<div class="panel"><div class="panelhead">MYA ASSIST</div><div class="panelbody"><div id="assistList"></div><p class="sub">Mya watches the path and offers the next useful move.</p></div></div>
+<div class="panel"><div class="panelhead">GENERATOR</div><div class="panelbody">
+<label>MODE</label><select id="genMode"><option value="template">Template muse (offline, instant)</option><option value="webllm">Local Qwen2.5-3B (WebGPU, tap to load)</option><option value="openrouter">OpenRouter (your key, browser-direct)</option></select>
+<div id="orBox" hidden><label>OPENROUTER API KEY (stored only in this browser)</label><input id="orKey" type="password" autocomplete="off"><label>MODEL</label><input id="orModel"></div>
+<p class="sub" id="genStatus">Template muse ready — no network, no key.</p>
+</div></div>
+<div class="panel"><div class="panelhead">CETI FAMILY</div><div class="panelbody"><p class="sub">One identity, one ledger, every chamber:<br><a href="https://ceti.darknet.ca/plantlab/">CETI plantlab</a> · <a href="https://ceti.darknet.ca/jero-terminal/">Jero Terminal</a> · <a href="https://github.com/virtuehearts/ceti-homelab">ceti-homelab</a><br><br>Support Darknet.ca Labs — BTC: bc1q9eujwgks3r8sx2tscd68m9wsh7af2wkgry2w4n</p></div></div>
+</aside>
+</main>
+<footer>Self-hosted · No accounts · No server · Your stories and your key never leave this browser unless you export them</footer>
+<script src="identity.js"></script><script src="engine.js"></script><script src="app.js"></script>
+</body></html>

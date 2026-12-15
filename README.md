@@ -1,143 +1,102 @@
-## 🧠 What is StoryBlocks?
+# StoryBlocks — CETI Edition
 
-StoryBlocks is an AI-powered creative writing platform designed to help writers overcome blocks, develop story ideas, and build full novellas or novels one "block" at a time. It turns storytelling into a modular, interactive experience powered by language models like OpenRouter and local LLMs,  making it perfect for writers who want structure, inspiration, or just a creative push.
+**Darknet.ca Labs · A self-hosted story engine · Every block sealed**
 
-Whether you're a novelist struggling with writer's block, a game designer building branching narratives, or just someone who wants to experiment with interactive storytelling, StoryBlocks provides a seamless interface to generate, manage, and evolve your ideas into complete narratives.
+A story is a chain of blocks. Each block is a scene, a decision, a door
+that only opens one way. StoryBlocks builds narratives block by block —
+you write, or the muse drafts, and every choice you make seals the next
+block to your node's ledger. When the story is done, it carries its own
+proof: who wrote it, in what order, and that not one word was changed
+after sealing.
 
-Each StoryBlock represents a scene or decision point, helping you sculpt your narrative path piece by piece. Choose from different genres and styles, guide the AI with prompts, and shape your story as a linear tale or branching epic, once your done you can export them all in one compiled text file / html file..
+No accounts. No server. No credits. Your stories and your key live in
+your browser, on your machine, under your control.
 
-## ✨ Why Use StoryBlocks?
+![StoryBlocks CETI edition](docs/screenshots/storyblocks.png)
 
-    Break through creative blocks
-    Let the AI give you a head start when the blank page feels too heavy.
+## The unified design
 
-    Modular storytelling
-    Build stories block-by-block, making editing and idea expansion easier.
+StoryBlocks runs on the same substrate as its sibling chambers,
+[CETI plantlab](https://ceti.darknet.ca/plantlab/) and
+[Jero Terminal](https://ceti.darknet.ca/jero-terminal/):
 
-    Branching narratives
-    Create interactive fiction with two-choice decision trees, perfect for choose-your-own-adventure formats.
+- **Node identity** — a secp256k1 keypair generated in your browser:
+  a `jn1…` node id, a CETI fingerprint, and a real Bitcoin address
+  derived from the key (display only). Save and load `identity.dat`
+  in the exact CETI format — an identity from plantlab or Jero
+  Terminal loads here, and back.
+- **Signed ledger** — every story event (creation, block, choice,
+  edit, import) seals a regula_core block: SHA256d canonical
+  header+payload, RFC 6979 signature, chained from the
+  `CHAMBER_ZERO_SIGNED_DISK_LOCK` genesis. `/verify` replays the
+  chain and re-hashes every block's content.
+- **Node verification** — export a story bundle and anyone can verify
+  it: chain signatures, content hashes, and the author node. A forged
+  word fails verification. A pruned seal is checkpoint-anchored, and
+  the verifier says so honestly.
+- **Memory-bounded** — only the last 64 blocks stay loaded; older
+  history folds into a checkpoint and still verifies link by link.
+- **Mya assist** — the custodian watches your path and offers the
+  next useful move: draft the opening, weigh a choice, verify seals.
 
-    Publish-ready pipeline (coming soon)
-    After writing, submit your story to the public StoryBlocks Feature Site, where others can vote, comment, and explore your work.
+## Writing
 
-    AI-generated book covers
-    Generate stunning book cover art using AI image generation tools.
+- Create a story: title, genre, style, plot, perspective, pages per
+  block.
+- **Generate** the next block, or **write it yourself**. Each block
+  ends with two choices; picking one seals the branch and drafts the
+  next block. The path you chose is the story you export.
+- **Generators**, your pick:
+  - *Template muse* — offline, instant, seeded genre banks. Always
+    works, no key, no network.
+  - *Local Qwen2.5-3B* — WebLLM in the browser (WebGPU, tap to load).
+  - *OpenRouter* — your key, stored only in your browser, sent
+    browser-direct. No server ever sees it.
+- **Export** the chosen path as text, or export a proof bundle
+  (story + signed chain + node identity) that imports and verifies
+  anywhere.
 
-    Future: On-chain storytelling
-    Finalized works can be minted immutably to the blockchain (optional), allowing you to preserve and share your stories forever.
+## Run it (self-hosted)
 
-StoryBlocks isn’t just a tool. It’s a creative companion designed to help you think less about the struggle of writing and more about the joy of storytelling.
-
-
-
-# StoryBlocks API overview
-
-Simple node service to generate story blocks using OpenRouter LLM or an optional local LLM.
-Other providers to be added later on, maybe OpenAI directly will be added, as well as universall memory module handler (tm) 
-
-## Setup
-
-```
-npm install
-cp .env.example .env # edit with your API key
-npm start
-# or directly
-node index.js
-```
-
-## API
-
-- `POST /api/blocks/:id/generate` with JSON `{ "prompt": "..." }`.
-  Requires user to have credits. Generated text is stored in SQLite `storyblocks.db`.
-
-## Configuration
-
-Currently mainly using OpenRouter for generation, and special testing via LocalLLM. 
-Set `OPENROUTER_API_KEY` in `.env` to use OpenRouter. If `USE_LOCAL_LLM=true`,
-requests are sent to `http://localhost:8000/generate` instead.
-
-StoryBlocks is an interactive AI-driven story creation tool. Narratives are built one "StoryBlock" at a time, with each block generated by a large language model and stored in a persistent SQLite database. Users create stories, generate blocks, choose branching options, and can later export or even publish their work to the blockchain.
-
-## Vision
-
-The project demonstrates how AI generation can power choose-your-own-adventure experiences. A simple editor lets writers manage stories and blocks while the backend tracks storage and credit usage. OpenRouter or a local LLM produces the content, ensuring each block adheres to the selected genre, style, and perspective. Eventually stories will be shareable on a public portal and immutably stored on chain.
-
-## Features
-
-- JWT-based authentication with email verification (optional admin can be seeded via `ADMIN_EMAIL` and `ADMIN_PASSWORD`)
-- SQLite persistence for users, stories, blocks, and choices
-- Storage and credit limits per user, with APIs to check usage
-- Editor UI for creating stories and generating blocks with two short choices
-- LLM integration via OpenRouter with optional local fallback
-- Pages per block selectable from 1–10; generation retries if output is too short
-
-- Export stories to text or HTML including only your chosen branches
-
-
-## Setup
-
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Copy `.env.example` to `.env` and fill in SMTP, `JWT_SECRET`, and OpenRouter settings.
-3. Start the server:
-   ```bash
-   npm start
-   ```
-4. Visit `http://localhost:3000` to see the welcome page with links to log in or register.
-
-## Environment variables
-
-See `.env.example` for required variables. `JWT_SECRET` is mandatory. You can also configure `DEFAULT_STORAGE_LIMIT` (story blocks per user), `DEFAULT_USER_CREDITS` (LLM generations) and `DEFAULT_TEMPERATURE` (LLM sampling). Admin users have unlimited storage and credits. An admin account can be seeded by providing `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The optional `OPENROUTER_MODELS` variable can list comma-separated model IDs for the preferences page.
-To enable credit purchases, set `BOOST_CHECKOUT_URL` to your Stripe payment link. When users complete payment they receive 250 credits and 100 additional storage slots.
-
-### Storage usage API
-
-Authenticated clients can query `/api/user/storage` for current block usage and `/api/user/stats` for remaining credits.
-
-### OpenRouter integration
-
-Set `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in your `.env` file to enable LLM generation. The `/api/blocks/:id/generate` and `/api/blocks/:id/choices` routes contact OpenRouter to produce content and choices. The server checks generated length (roughly 200 words per page) and requests the LLM to expand if needed.
-
-### Running in test mode
-
-For quick testing you can start the server without permanently storing your
-OpenRouter API key. Execute:
+Static files only — any static host works:
 
 ```bash
-./test_server.sh
+git clone https://github.com/virtuehearts/StoryBlocks.git
+cd StoryBlocks
+python3 run_local.py            # http://127.0.0.1:8923
 ```
 
-The script loads variables from `.env` (if present), then prompts for the API
-key and launches the server with `NODE_ENV=test`. The key is passed only to the
-running process and never written to disk.
+Or open `index.html` from disk, or serve the folder with anything.
+Live at [ceti.darknet.ca/storyblocks](https://ceti.darknet.ca/storyblocks/)
+and [GitHub Pages](https://virtuehearts.github.io/StoryBlocks/).
 
-## API overview
+## The CETI family
 
-### Stories
-- `GET /api/stories` – List all stories
-- `POST /api/stories` – Create a new story
-- `GET /api/stories/:id` – Retrieve a story
-- `PUT /api/stories/:id` – Update a story
-- `DELETE /api/stories/:id` – Delete a story
+One identity format, one ledger format, every release linked:
 
-### Blocks
-- `GET /api/stories/:id/blocks` – List blocks for a story
-- `POST /api/stories/:id/blocks` – Create a block
-- `PUT /api/blocks/:id` – Update a block
-- `DELETE /api/blocks/:id` – Delete a block
-- `POST /api/blocks/:id/generate` – Generate block content (uses a credit)
-- `POST /api/blocks/:id/choices` – Generate or add choices
-- `POST /api/blocks/:id/continue` – Continue from a choice
+- [CETI plantlab](https://ceti.darknet.ca/plantlab/) — the greenhouse
+  custodian simulation ([ceti-homelab](https://github.com/virtuehearts/ceti-homelab))
+- [Jero Terminal](https://ceti.darknet.ca/jero-terminal/) — the
+  terminal RPG ([repo](https://github.com/virtuehearts/jero-terminal))
+- StoryBlocks — this chamber: stories, sealed
 
-### User
-- `GET /api/user` – Get current user profile
-- `GET /api/user/storage` – Storage usage
-- `GET /api/user/stats` – Remaining credits
-- `GET /api/models` – Available LLM models
+## Support
 
+StoryBlocks is complete and free. If it helped you write, real support
+keeps the lights on at Darknet.ca Labs:
 
-#### API to be expanded upon need to add blockchain support, Posting stories to blockchain.
-         
+**BTC:** `bc1q9eujwgks3r8sx2tscd68m9wsh7af2wkgry2w4n`
 
+## Legacy
+
+StoryBlocks v1 was a Node/Express + SQLite server with JWT accounts
+and server-side OpenRouter keys. It is preserved in this repo's git
+history and tagged `v1.0.0-server`. The CETI edition replaces the
+server with the shared self-hosted design: identity instead of
+accounts, a signed ledger instead of a database, your browser instead
+of our machine.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 John Kreklo
+(Darknet.ca Labs).

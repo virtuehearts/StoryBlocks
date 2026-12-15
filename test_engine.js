@@ -1,0 +1,40 @@
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const storage=new Map();
+const ctx=vm.createContext({console,TextEncoder,Uint8Array,Uint32Array,DataView,Math,JSON,Date,setTimeout,clearTimeout,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+vm.runInContext(fs.readFileSync('identity.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('engine.js','utf8'),ctx);
+const run=s=>vm.runInContext(s,ctx);
+run("SB.loadIdentity();SB.loadChain();SB.ensureGenesis()");
+assert.ok(run("SB.verifyChain().ok"),'genesis verifies');
+assert.equal(run("SB.CHAIN.blocks[0].payload.genesis"),'CHAMBER_ZERO_SIGNED_DISK_LOCK','genesis tag');
+let st=run("SB.createStory({title:'The Last Ferry',genre:'mystery',plot:'Mara keeps the lighthouse log.',pages:1})");
+let b1=run(`SB.addBlock(SB.getStory('${st.id}'),SB.generate ? {title:'Block 1',content:'The ferry came twice a day.',choices:['Take the evening ferry','Burn the log']} : null)`);
+assert.ok(run(`SB.verifyStory(SB.getStory('${st.id}')).ok`),'story verifies after block');
+run(`SB.choose(SB.getStory('${st.id}'),'${b1.id}',0)`);
+let b2=run(`SB.addBlock(SB.getStory('${st.id}'),{parent:'${b1.id}',via:'Take the evening ferry',title:'Block 2',content:'The water kept its own counsel.',choices:['Knock first','Wait']})`);
+assert.equal(run(`SB.currentPath(SB.getStory('${st.id}')).length`),2,'path follows choice');
+assert.ok(run(`SB.verifyStory(SB.getStory('${st.id}')).ok`),'story verifies after choice');
+// tamper content -> verify fails
+run(`let s=SB.getStory('${st.id}');s.blocks[0].content='forged';SB.putStory(s)`);
+assert.equal(run(`SB.verifyStory(SB.getStory('${st.id}')).ok`),false,'tampered content fails verify');
+run(`let s2=SB.getStory('${st.id}');s2.blocks[0].content='The ferry came twice a day.';SB.putStory(s2)`);
+// template generator
+let gen=run(`SB.generate(SB.getStory('${st.id}'))`);
+gen.then(g=>{assert.ok(g.content.length>50&&g.choices.length===2,'template generates block + 2 choices')});
+// export/import bundle round-trip + foreign author
+let bundle=run(`JSON.stringify(SB.exportBundle(SB.getStory('${st.id}')))`);
+let imp=run(`SB.importBundle(JSON.parse(${JSON.stringify(bundle)}))`);
+assert.ok(imp.story.id!==st.id,'import creates new story id');
+assert.equal(imp.author.node_id,run("SB.ID.node_id"),'author node recorded');
+// tampered bundle rejected
+let bad=JSON.parse(bundle);bad.story.blocks[0].content='forged';
+assert.throws(()=>run(`SB.importBundle(JSON.parse(${JSON.stringify(JSON.stringify(bad))}))`),/hash mismatch/,'tampered bundle rejected');
+// memory bound: seal >64 blocks, chain prunes, verify holds
+run("for(let i=0;i<80;i++)SB.addBlock(SB.getStory('"+st.id+"'),{title:'x'+i,content:'filler '+i,choices:[]})");
+assert.ok(run("SB.CHAIN.blocks.length<=64&&SB.CHAIN.base.height>0"),'chain window bounded');
+assert.ok(run("SB.verifyChain().ok"),'chain verifies from checkpoint');
+let v=run(`SB.verifyStory(SB.getStory('${st.id}'))`);
+assert.ok(v.ok&&v.anchored>0,'pruned seals checkpoint-anchored, story verifies');
+// identity.dat compatibility with jero-terminal format
+assert.equal(run("RC.btcAddress(RC.identityFromDict({secret:'0000000000000000000000000000000000000000000000000000000000000001'}))"),'1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH','same identity derivation as siblings');
+setTimeout(()=>console.log('PASS: identity, genesis, sealing, choice path, tamper rejection, template generation, bundle round-trip, checkpoint pruning'),50);
