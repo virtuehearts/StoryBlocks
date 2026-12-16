@@ -89,8 +89,8 @@ function renderStory(){
       let row=document.createElement('div');row.className='choiceRow';
       b.choices.forEach((c,ci)=>{
         let btn=document.createElement('button');btn.textContent=(b.chosen===ci?'✓ ':'▸ ')+c;
-        btn.disabled=busy||(b.chosen!==null&&b.chosen!==undefined&&b.chosen!==ci);
-        btn.onclick=async()=>{try{if(window.SourceMusic&&SourceMusic.on)SourceMusic.click()}catch(e){}myaCustom=false;SB.choose(st,b.id,ci);logLine('[CHOICE] '+c);render();await generateNext()};
+        btn.disabled=busy||(b.chosen!==null&&b.chosen!==undefined);
+        btn.onclick=async()=>{try{if(window.SourceMusic&&SourceMusic.on)SourceMusic.click()}catch(e){}myaCustom=false;if(!SB.choose(st,b.id,ci))return;logLine('[CHOICE] '+c);render();await generateNext()};
         row.append(btn);
       });
       d.append(row);
@@ -141,7 +141,7 @@ async function seedIdea(){
   finally{busy=false;$('seedBtn').disabled=false;renderAssist(openId?SB.getStory(openId):null,openId?SB.currentPath(SB.getStory(openId)):[])}
 }
 async function generateNext(){
-  let st=SB.getStory(openId);if(!st||busy)return;
+  let st=SB.getStory(openId);if(!st||busy)return;if(choicePending(st,SB.currentPath(st))){myaCustomSays('Choose a gate or enter your own action before continuing.');return}
   busy=true;myaCustom=false;$('genBtn').disabled=true;renderStory();
   try{
     let out=await SB.generate(st,s=>{$('genStatus').textContent=s;renderEngineStatus()});
@@ -194,7 +194,7 @@ function initInner(){
   $('nsCreate').onclick=()=>{let st=SB.createStory({title:$('nsTitle').value,genre:$('nsGenre').value,style:$('nsStyle').value,plot:$('nsPlot').value,perspective:$('nsPersp').value,pages:parseInt($('nsPages').value)||1});openId=st.id;myaCustom=false;logLine('[MISSION] started · '+st.title+' · sealed');render();myaSays('Mission open: "'+st.title+'". Chapter 1 is yours — I can draft it, or you can write it yourself.')};
   $('genBtn').onclick=generateNext;
   $('writeBtn').onclick=()=>{$('writeBox').hidden=!$('writeBox').hidden;$('wbContent').focus()};
-  $('wbSave').onclick=()=>{let st=SB.getStory(openId);if(!st)return;let path=SB.currentPath(st);let last=path[path.length-1];let choices=[$('wbA').value.trim(),$('wbB').value.trim()].filter(Boolean);SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:$('wbTitle').value||('Chapter '+(path.length+1)),content:$('wbContent').value,choices});$('writeBox').hidden=true;$('wbTitle').value=$('wbContent').value=$('wbA').value=$('wbB').value='';logLine('[CHAPTER] written by hand · sealed');render()};
+  $('wbSave').onclick=()=>{let st=SB.getStory(openId);if(!st||busy)return;let path=SB.currentPath(st);if(choicePending(st,path)){myaCustomSays('Resolve the current decision first.');return}if(!$('wbContent').value.trim()){myaCustomSays('A chapter needs some text before we can seal it.');return}let last=path[path.length-1];let choices=[$('wbA').value.trim(),$('wbB').value.trim()].filter(Boolean);SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:$('wbTitle').value||('Chapter '+(path.length+1)),content:$('wbContent').value,choices});$('writeBox').hidden=true;$('wbTitle').value=$('wbContent').value=$('wbA').value=$('wbB').value='';logLine('[CHAPTER] written by hand · sealed');render()};
   $('verifyBtn').onclick=verifyCurrent;
   $('exportText').onclick=()=>{let st=SB.getStory(openId);if(st){dl(st.title.replace(/[^\w-]+/g,'-')+'.txt',SB.exportText(st));logLine('[EXPORT] text written (chosen path)')}};
   $('exportBundle').onclick=exportBundle;
