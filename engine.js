@@ -11,7 +11,8 @@
 const SB=(()=>{
 const K={id:'storyblocks-identity',stories:'storyblocks-stories',settings:'storyblocks-settings',chain:'storyblocks-chain'};
 const GENRES=['science fiction','fantasy','mystery','horror','romance','adventure','literary'];
-const LOCAL_MODEL_ID='Qwen2.5-3B-Instruct-q4f16_1-MLC';
+const LOCAL_MODELS={'0.5b':'Qwen2.5-0.5B-Instruct-q4f16_1-MLC','1.5b':'Qwen2.5-1.5B-Instruct-q4f16_1-MLC','3b':'Qwen2.5-3B-Instruct-q4f16_1-MLC'};
+const LOCAL_MODEL_ID=LOCAL_MODELS['1.5b'];
 const FREE_ROUTER='openrouter/free';
 let ID=null,CHAIN={base:{height:0,hash:RC.GENESIS_PREV},blocks:[]};
 const load=(k,d)=>{try{let v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -43,30 +44,70 @@ function exportText(st){let path=currentPath(st);let out=st.title+'\n'+'='.repea
    Any older stored mode — including the retired template muse and the
    old 'webllm' label — migrates to 'local'. The OpenRouter model is
    always the free router; a stored arbitrary model is never used. */
-function normalizeSettings(s){s=s&&typeof s==='object'?s:{};let t=parseFloat(s.temperature);return{mode:s.mode==='openrouter'?'openrouter':'local',model:FREE_ROUTER,key:typeof s.key==='string'?s.key.trim():'',temperature:isFinite(t)?Math.min(1.5,Math.max(0,t)):0.7}}
+function normalizeSettings(s){s=s&&typeof s==='object'?s:{};let t=parseFloat(s.temperature);return{mode:s.mode==='openrouter'?'openrouter':'local',model:FREE_ROUTER,key:typeof s.key==='string'?s.key.trim():'',temperature:isFinite(t)?Math.min(1.5,Math.max(0,t)):0.7,localSize:['0.5b','1.5b','3b'].includes(s.localSize)?s.localSize:'auto'}}
+function pickLocalSize(){
+  let s=settings();if(s.localSize!=='auto')return s.localSize;
+  let ua=(typeof navigator!=='undefined'&&navigator.userAgent)||'';
+  let mem=(typeof navigator!=='undefined'&&navigator.deviceMemory)||0;
+  if(/Android|iPhone|iPad|Mobile/i.test(ua))return '1.5b';
+  if(mem>=8)return '3b';
+  return '1.5b';
+}
+function localSizeChain(size){let order=['3b','1.5b','0.5b'];return order.slice(order.indexOf(size))}
 function settings(){return normalizeSettings(load(K.settings,{}))}
 function saveSettings(s){save(K.settings,normalizeSettings(s))}
-/* ---------- local Qwen (WebLLM, auto-load) ---------- */
-const LOCAL={state:'idle',progress:0,message:'Local Qwen standing by',engine:null,promise:null};
-function localStatus(){return{state:LOCAL.state,progress:LOCAL.progress,message:LOCAL.message,model:LOCAL_MODEL_ID}}
+/* ---------- local Qwen (WebLLM, auto-load, phone-sized) ----------
+   Model size adapts to the device: 1.5B on phones (the 1–2B sweet
+   spot on Pixel-class hardware), 3B on desktop-class machines. If a
+   size does not fit, loading falls back to the next smaller size
+   automatically instead of dying. */
+const LOCAL={state:'idle',progress:0,message:'Local Qwen standing by',engine:null,promise:null,modelId:null,size:null,attempts:[],lib:null};
+function localStatus(){return{state:LOCAL.state,progress:LOCAL.progress,message:LOCAL.message,model:LOCAL.modelId||LOCAL_MODELS[pickLocalSize()],size:LOCAL.size||pickLocalSize(),attempts:LOCAL.attempts.slice()}}
 function setLocal(state,progress,message,onStatus){LOCAL.state=state;if(typeof progress==='number')LOCAL.progress=Math.min(1,Math.max(0,progress));if(message)LOCAL.message=message;if(onStatus)onStatus(localStatus())}
 async function loadLocal(onStatus){
   if(LOCAL.engine){setLocal('ready',1,'Local Qwen ready — running on this machine',onStatus);return LOCAL.engine}
   if(LOCAL.promise)return LOCAL.promise;
   if(typeof navigator==='undefined'||!navigator.gpu){setLocal('unsupported',0,'WebGPU is not available in this browser',onStatus);throw new Error('Local Qwen needs WebGPU. Use a WebGPU browser (Chrome/Edge), or paste an OpenRouter key to run on the free router.')}
-  setLocal('loading',0,'Loading local Qwen2.5-3B…',onStatus);
   LOCAL.promise=(async()=>{
-    try{
-      let mod=await import('https://esm.run/@mlc-ai/web-llm@0.2.79');
-      let engine=await mod.CreateMLCEngine(LOCAL_MODEL_ID,{initProgressCallback:r=>{
-        let p=(r&&typeof r.progress==='number')?r.progress:null;
-        setLocal('loading',p!==null?p:LOCAL.progress,(r&&r.text)?r.text:'Loading local Qwen…',onStatus);
-      }});
-      LOCAL.engine=engine;setLocal('ready',1,'Local Qwen ready — running on this machine',onStatus);return engine;
-    }catch(e){LOCAL.promise=null;setLocal('error',0,'Local Qwen failed to load: '+(e&&e.message?e.message:e),onStatus);throw e}
+    let adapter=null;
+    try{adapter=await navigator.gpu.requestAdapter()}catch(e){}
+    if(!adapter){LOCAL.promise=null;setLocal('unsupported',0,'No WebGPU adapter on this device',onStatus);throw new Error('This device has no WebGPU adapter for local Qwen. Paste an OpenRouter key to run on the free router.')}
+    if(!LOCAL.lib){
+      setLocal('loading',0,'Loading the local engine…',onStatus);
+      try{LOCAL.lib=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.79/+esm')}
+      catch(e){LOCAL.promise=null;setLocal('error',0,'Could not load the local engine library: '+(e&&e.message?e.message:e),onStatus);throw new Error('Could not load the local engine library (network?). Check the connection and retry, or paste an OpenRouter key for the free router.')}
+    }
+    let chain=localSizeChain(pickLocalSize());let lastErr=null;
+    for(let size of chain){
+      let modelId=LOCAL_MODELS[size];LOCAL.attempts.push(size);
+      setLocal('loading',0,'Loading local Qwen '+size+'… first load downloads the model, then it is cached',onStatus);
+      try{
+        let lastTick=Date.now();let settled=false;
+        let enginePromise=LOCAL.lib.CreateMLCEngine(modelId,{initProgressCallback:r=>{
+          lastTick=Date.now();
+          let p=(r&&typeof r.progress==='number')?r.progress:null;
+          setLocal('loading',p!==null?p:LOCAL.progress,(r&&r.text)?r.text:'Loading local Qwen '+size+'…',onStatus);
+        }},{context_window_size:4096});
+        let stallPromise=new Promise((_,rej)=>{let iv=setInterval(()=>{if(settled){clearInterval(iv);return}if(Date.now()-lastTick>240000){clearInterval(iv);rej(new Error('stalled'))}},5000)});
+        let engine;
+        try{engine=await Promise.race([enginePromise,stallPromise])}
+        catch(e){settled=true;enginePromise.then(en=>{try{en.unload&&en.unload()}catch(_){}}).catch(()=>{});throw new Error(e&&e.message==='stalled'?('Local Qwen '+size+' stalled while preparing GPU shaders on this device'):e&&e.message?e.message:e)}
+        settled=true;
+        LOCAL.engine=engine;LOCAL.modelId=modelId;LOCAL.size=size;
+        setLocal('ready',1,'Local Qwen '+size+' ready — running on this machine',onStatus);return engine;
+      }catch(e){
+        lastErr=e;
+        let next=chain[chain.indexOf(size)+1];
+        if(next)setLocal('loading',0,'Qwen '+size+' did not fit this device — trying '+next+'…',onStatus);
+      }
+    }
+    LOCAL.promise=null;
+    setLocal('error',0,'Local Qwen could not load on this device: '+(lastErr&&lastErr.message?lastErr.message:lastErr),onStatus);
+    throw new Error('Local Qwen could not load on this device. Paste an OpenRouter key to run on the free router — it is locked to free models only.');
   })();
   return LOCAL.promise;
 }
+function resetLocal(){LOCAL.engine=null;LOCAL.promise=null;LOCAL.modelId=null;LOCAL.size=null;LOCAL.attempts=[];LOCAL.state='idle';LOCAL.progress=0;LOCAL.message='Local Qwen standing by'}
 function preloadLocal(onStatus){return loadLocal(onStatus).catch(()=>null)}
 /* ---------- one chat door for both engines ---------- */
 async function chat(messages,hooks,maxTokens){
@@ -89,7 +130,7 @@ async function chat(messages,hooks,maxTokens){
   let reply=await engine.chat.completions.create({messages,temperature:s.temperature,max_tokens:maxTokens||900});
   let text=reply&&reply.choices&&reply.choices[0]&&reply.choices[0].message?reply.choices[0].message.content:'';
   if(!text)throw new Error('Local Qwen returned an empty reply — press Generate again.');
-  return{text,servedModel:LOCAL_MODEL_ID,via:'local'};
+  return{text,servedModel:LOCAL.modelId||LOCAL_MODEL_ID,via:'local'};
 }
 async function checkOpenRouterKey(){
   let s=settings();if(!s.key)throw new Error('No OpenRouter key saved in this browser yet.');
@@ -157,6 +198,6 @@ async function storySeed(genre,onStatus){
   if(!seed.title&&!seed.plot)throw new Error('Mya could not seed a story that time — try again.');
   seed.servedModel=r.servedModel;seed.via=r.via;return seed;
 }
-return{GENRES,LOCAL_MODEL_ID,FREE_ROUTER,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,localStatus,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
+return{GENRES,LOCAL_MODEL_ID,LOCAL_MODELS,FREE_ROUTER,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,resetLocal,localStatus,pickLocalSize,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
 })();
 if(typeof module!=='undefined')module.exports=SB;

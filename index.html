@@ -3,7 +3,18 @@
 body:after{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0,transparent 3px,#0002 4px);z-index:50}
 a{color:#a6efae}button{background:#0b1512;color:#a6efae;border:1px solid #2a4a3a;padding:8px 11px;cursor:pointer;font:inherit;font-size:12px}button:hover{background:#123024}button:disabled{opacity:.5;cursor:wait}button.primary{background:#a3e5b9;color:#07130b;font-weight:700;border-color:#a3e5b9}button.primary:hover{background:#c2f5cf}
 input,select,textarea{background:#08110d;color:#e6f5e2;border:1px solid #2a4a3a;padding:8px;font:inherit;width:100%}
-.hero{position:relative;background:url('assets/desk.webp') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
+.hero{position:relative;background:url('assets/desk.webp?v=211') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
+.titleScreen{min-height:100dvh;background:linear-gradient(90deg,#03080bf2 0%,#03080bb5 30%,#03080b18 75%),url('assets/desk.webp?v=211') center/cover no-repeat;display:flex;flex-direction:column;padding:clamp(24px,7vw,90px);position:relative;justify-content:center}
+.titleScreen h1{font-size:clamp(34px,6vw,84px);font-weight:900;letter-spacing:-.02em;line-height:.94;text-shadow:0 0 35px #70d9bc66;color:#e8fff2;margin:18px 0 10px;max-width:680px}
+.titleScreen h2{color:#e8b97c;letter-spacing:.25em;font-size:clamp(13px,2.4vw,20px);margin:8px 0 22px;font-weight:400}
+.menu{width:min(340px,100%);display:grid;gap:7px}.menu button{padding:13px 16px;background:#091719dc;letter-spacing:.12em;text-align:left}.menu button.primary{background:#a3e5b9;color:#07130b;font-weight:700}.menu button:disabled{opacity:.45}
+.titleNote{color:#b4c9c7;font-size:12px;margin-top:24px;max-width:340px;line-height:1.6}
+.menuFooter{position:absolute;bottom:18px;left:clamp(24px,7vw,90px);font-size:10px;color:#91a5a2;letter-spacing:1px}
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:#010708df;backdrop-filter:blur(7px)}.modal[hidden]{display:none}
+.modalbox{width:min(720px,100%);max-height:90dvh;overflow:auto;background:#0c171b;border:1px solid #54736f;border-radius:6px;box-shadow:0 20px 80px #000;padding:20px;line-height:1.65}
+.modalbox h3{color:#eaffef;letter-spacing:.08em;margin-top:0}
+#bootError{border:1px solid #a33;background:#1a0b0b;color:#ffd7d7;padding:12px;margin:12px;border-radius:5px;line-height:1.6}
+@media(max-width:640px){.titleScreen{padding:22px;background-position:62% center}.titleScreen h1{max-width:400px}.menuFooter{left:22px}}
 .heroShade{background:linear-gradient(90deg,#050a0bee 20%,#050a0b88 55%,#050a0b33);padding:26px 20px 20px}
 .eyebrow{font-size:10px;letter-spacing:3px;color:#7fae8c}.brand{font-size:clamp(28px,5vw,46px);font-weight:900;letter-spacing:.04em;color:#eaffef;text-shadow:0 0 26px #70d9bc55;margin:4px 0 6px}
 .tagline{color:#bfe8c8;max-width:560px;line-height:1.5;font-size:13px}
@@ -34,6 +45,24 @@ main>*{min-width:0}
 @media(max-width:1050px){main{grid-template-columns:1fr}#colStory{order:-1}.scene{aspect-ratio:16/9}}
 @media(max-width:640px){main{padding:10px;gap:10px}.row{flex-direction:column}.row>*{width:100%}.block p{overflow-wrap:anywhere}.hud{padding:8px 10px}.heroShade{padding:20px 14px 16px}.panelbody{padding:10px}.meter b{max-width:55%}}
 </style></head><body>
+<section class="titleScreen" id="titleScreen">
+<div class="eyebrow">DARKNET.CA LABS / CETI EDITION</div>
+<h1>STORYBLOCKS</h1>
+<h2>A JERO TERMINAL WORLD GAME</h2>
+<div class="menu">
+<button class="primary" id="menuNew">▶ NEW MISSION</button>
+<button id="menuContinue">CONTINUE</button>
+<button id="menuSlots">SAVE SLOTS</button>
+<button id="menuArchive">ARCHIVE</button>
+<button id="menuEngine">SETTINGS / ENGINE</button>
+<button id="menuHow">HOW TO PLAY</button>
+<button id="menuMusic">MUSIC: OFF</button>
+<button id="bootModel" title="Local model status — tap to retry">QWEN · INITIALIZING</button>
+</div>
+<div class="titleNote">Write a branching story chapter by chapter with Mya at the terminal. A local Qwen loads in your browser and writes with you — or paste an OpenRouter key and run on the free router. Every choice seals.</div>
+<div class="menuFooter" id="menuFooter">regula_core: —</div>
+</section>
+<div id="gameWrap" hidden>
 <header class="hero"><div class="heroShade">
 <div class="eyebrow">DARKNET.CA LABS / CETI EDITION / A JERO TERMINAL WORLD GAME</div>
 <div class="brand">STORYBLOCKS</div>
@@ -45,6 +74,8 @@ main>*{min-width:0}
 <span class="chip">CHAIN HEIGHT <b id="hudHeight">0</b></span>
 <span class="chip gold" id="hudEngine">ENGINE: LOCAL QWEN LOADING…</span>
 <span class="chip" id="nodeStatus">node: —</span>
+<button id="hudMenu">MAIN MENU</button>
+<button id="hudMusic">MUSIC OFF</button>
 </div>
 <main>
 <section id="colList">
@@ -63,7 +94,7 @@ main>*{min-width:0}
 </section>
 <section id="colStory">
 <div class="panel"><div class="panelhead" id="storyHead">NO MISSION OPEN</div>
-<img class="scene" id="sceneArt" src="assets/desk.webp" alt="The writer's desk, rain over Toronto">
+<img class="scene" id="sceneArt" src="assets/desk.webp?v=211" alt="The writer's desk, rain over Toronto">
 <div class="sceneBar"><span id="sceneName">THE WRITER'S DESK</span><span id="missionLine">MISSION: start a story, or load a save slot.</span></div>
 <div class="panelbody"><div class="meter"><span>STORY INTEGRITY</span><b id="integrityVal">0%</b></div><div class="track"><i id="integrityBar"></i></div></div>
 </div>
@@ -81,16 +112,18 @@ main>*{min-width:0}
 </section>
 <aside>
 <div class="panel"><div class="panelhead">MYA — YOUR GUIDE</div><div class="panelbody">
-<div class="myaRow"><img src="assets/mya.webp" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
+<div class="myaRow"><img src="assets/mya.webp?v=211" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
 <div id="assistList" style="margin-top:9px"></div>
 <p class="sub">Mya assists on the mission with the engine you picked — local Qwen by default. She weighs choices and seeds ideas; she never chooses for you.</p>
 </div></div>
 <div class="panel"><div class="panelhead">ENGINE</div><div class="panelbody">
 <label>MODE</label><select id="genMode"><option value="local">Local Qwen2.5-3B — auto-loads here (WebGPU)</option><option value="openrouter">OpenRouter free router — paste your key</option></select>
 <div id="localBox">
+<label>LOCAL MODEL SIZE</label><select id="localSize"><option value="auto">Auto — fits this device (recommended)</option><option value="1.5b">Qwen2.5-1.5B — phones (~1 GB)</option><option value="3b">Qwen2.5-3B — desktop (~2 GB)</option><option value="0.5b">Qwen2.5-0.5B — lightest (~0.4 GB)</option></select>
 <div class="bar"><i id="localBar"></i></div>
 <p class="sub" id="localStatus">Local Qwen loading…</p>
-<p class="sub">The model downloads once into your browser cache and runs on your machine. Nothing you write leaves this browser.</p>
+<p class="sub">The model downloads once into your browser cache and runs on your machine. If a size does not fit this device, StoryBlocks falls back to a smaller one automatically. Nothing you write leaves this browser.</p>
+<div class="row"><button id="localRetry" hidden>RETRY LOCAL LOAD</button><button id="useFreeBtn" hidden>USE FREE ROUTER INSTEAD</button></div>
 </div>
 <div id="orBox" hidden>
 <label>OPENROUTER API KEY (stored only in this browser)</label><input id="orKey" type="password" autocomplete="off" placeholder="sk-or-…">
@@ -100,6 +133,12 @@ main>*{min-width:0}
 </div>
 <p class="sub" id="genStatus">Engine standing by.</p>
 <p class="sub" id="servedBy"></p>
+</div></div>
+<div class="panel"><div class="panelhead">SOUND ENGINE</div><div class="panelbody">
+<div class="row"><button id="musicToggle">MUSIC: OFF</button></div>
+<label>MOOD</label><select id="musicMood"><option value="-1">Auto — follows the story</option></select>
+<label>VOLUME</label><input id="musicVol" type="range" min="0" max="100" value="55">
+<p class="sub" id="musicStatus">Analog synth, six moods — the PlantLab/Jero Terminal sound engine. Music starts on your first tap.</p>
 </div></div>
 <div class="panel"><div class="panelhead">ARCHIVE — SCENES UNLOCKED <span id="archiveCount">1 / 6</span></div><div class="panelbody"><div class="gallery" id="gallery"></div><p class="sub">Seal chapters to unlock scenes from the Jero Terminal world.</p></div></div>
 <div class="panel"><div class="panelhead">NODE IDENTITY / REGULA_CORE</div><div class="panelbody">
@@ -116,5 +155,15 @@ main>*{min-width:0}
 </aside>
 </main>
 <footer>Self-hosted · No accounts · No server · Your stories and your key never leave this browser unless you export them<br>CETI FAMILY · <a href="https://ceti.darknet.ca/jero-terminal/">Jero Terminal</a> · <a href="https://ceti.darknet.ca/plantlab/">plantlab</a> · <a href="https://ceti.darknet.ca/ceti-node/">ceti-node</a> · <a href="https://labs.darknet.ca/">Labs</a> · <a href="https://reiki.darknet.ca/" style="color:#ffd479">Reiki</a></footer>
-<script src="identity.js"></script><script src="engine.js"></script><script src="app.js"></script>
+</div>
+<div class="modal" id="howModal" hidden><div class="modalbox">
+<h3>HOW TO PLAY</h3>
+<p><b>The mission:</b> write a branching story, chapter by chapter, in the Jero Terminal world. Mya guides you from the terminal; your node seals every chapter to its ledger.</p>
+<p><b>1. Start a mission</b> — name the story, pick a genre, or let Mya seed an idea. <b>2. Generate or write</b> each chapter. <b>3. Choose a gate</b> — every chapter ends with two choices; picking one seals the branch and drafts the next chapter. Ask Mya to weigh the gates first if you want her read.</p>
+<p><b>Engines:</b> a local Qwen auto-loads in your browser (1.5B on phones, 3B on desktops) and writes on your machine. Or paste an OpenRouter key — StoryBlocks is locked to the free models router, so it cannot spend credits.</p>
+<p><b>Proof:</b> VERIFY replays every seal. Export a proof bundle and anyone can check authorship and integrity. Sealing chapters unlocks archive scenes.</p>
+<div class="row"><button class="primary" id="howClose">BACK TO THE TERMINAL</button></div>
+</div></div>
+<div id="bootError" hidden></div>
+<script src="identity.js?v=211"></script><script src="engine.js?v=211"></script><script src="music.js?v=211"></script><script src="app.js?v=211"></script>
 </body></html>

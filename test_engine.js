@@ -29,9 +29,22 @@ assert.equal(run(`SB.settings().model`),'openrouter/free','saveSettings locks th
 let parsed=run(`SB.parseGen('The rain kept falling.\\n\\nCHOICE: Open the gate\\nCHOICE: Stay inside')`);
 assert.equal(parsed.content,'The rain kept falling.','parseGen strips choice lines');
 assert.equal(JSON.stringify(parsed.choices),JSON.stringify(['Open the gate','Stay inside']),'parseGen reads two choices');
+// adaptive local size: phones get 1.5B, desktop-class gets 3B, explicit choice wins
+run(`SB.saveSettings({mode:'local',localSize:'auto'})`);
+assert.equal(run(`SB.pickLocalSize()`),'1.5b','unknown device defaults to phone-safe 1.5B');
+run(`SB.saveSettings({mode:'local',localSize:'0.5b'})`);
+assert.equal(run(`SB.pickLocalSize()`),'0.5b','explicit local size wins');
+run(`SB.saveSettings({mode:'local',localSize:'huge'})`);
+assert.equal(run(`SB.settings().localSize`),'auto','invalid local size normalizes to auto');
 // local load without WebGPU fails honestly (Node has no navigator.gpu)
 let localErr=run(`SB.loadLocal().then(()=>null).catch(e=>e.message)`);
 localErr.then(m=>assert.ok(/WebGPU/.test(m),'local load reports missing WebGPU'));
+// with a fake GPU adapter but no reachable engine library, the fallback
+// chain exhausts sizes and the error routes to the free router
+ctx.navigator={gpu:{requestAdapter:async()=>({})},userAgent:'Mozilla/5.0 (Linux; Android 14) Mobile'};
+run(`SB.resetLocal();SB.saveSettings({mode:'local',localSize:'auto'})`);
+let chainErr=run(`SB.loadLocal().then(()=>null).catch(e=>e.message)`);
+chainErr.then(m=>{assert.ok(/free router/.test(m),'exhausted local load routes to free router');assert.equal(run(`SB.localStatus().state`),'error','local state is error after exhaustion')});
 // OpenRouter generation always sends openrouter/free (mocked fetch)
 run(`SB.saveSettings({mode:'openrouter',key:'sk-or-test'})`);
 let sent=null;

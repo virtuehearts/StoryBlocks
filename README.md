@@ -18,6 +18,12 @@ your browser, on your machine, under your control.
 
 ## The game
 
+- **Main menu** — a Jero Terminal-style title screen: NEW MISSION,
+  CONTINUE, SAVE SLOTS, ARCHIVE, SETTINGS / ENGINE, HOW TO PLAY,
+  with live Qwen load status and music.
+- **Sound engine** — the PlantLab/Jero Terminal analog synth: six
+  moods that follow the story (menu, writing, gates, generating),
+  plus a seal chime.
 - **Missions and save slots** — start a story mission or load a save;
   the HUD tracks your chapter, sealed blocks, chain height, and
   story integrity.
@@ -36,10 +42,12 @@ your browser, on your machine, under your control.
 Every generated word comes from a real model. There is no template
 generator.
 
-- **Local Qwen2.5-3B (default)** — auto-loads in your browser via
-  WebLLM (WebGPU) when the page opens, downloads once into your
-  browser cache, and writes on your machine. Nothing leaves the
-  browser.
+- **Local Qwen (default)** — auto-loads in your browser via WebLLM
+  (WebGPU) when the page opens, sized to your device: 1.5B on
+  phones, 3B on desktop-class machines, 0.5B lightest. It downloads
+  once into your browser cache and writes on your machine; if a
+  size does not fit, a smaller one loads automatically. Nothing
+  leaves the browser.
 - **OpenRouter free router** — paste your own OpenRouter API key and
   StoryBlocks calls only `openrouter/free`, the free models router.
   The model is locked: StoryBlocks cannot spend your credits. Your
@@ -95,7 +103,8 @@ python3 run_local.py            # http://127.0.0.1:8923
 
 Or open `index.html` from disk, or serve the folder with anything.
 Local Qwen needs WebGPU (Chrome/Edge); the OpenRouter free router
-works anywhere. Live at
+works anywhere. Scripts and artwork are cache-versioned, so an
+updated deploy never mixes with a stale cached engine. Live at
 [ceti.darknet.ca/storyblocks](https://ceti.darknet.ca/storyblocks/)
 and [GitHub Pages](https://virtuehearts.github.io/StoryBlocks/).
 

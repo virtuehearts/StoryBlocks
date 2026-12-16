@@ -1,6 +1,6 @@
 {
   "name": "storyblocks",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Self-hosted story engine on the CETI regula_core substrate: branching narratives sealed by your node identity. No accounts, no server.",
   "license": "MIT",
   "scripts": {

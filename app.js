@@ -3,13 +3,26 @@
 const $=id=>document.getElementById(id);
 let openId=null,busy=false,myaCustom=false;
 const SCENES=[
-{id:'desk',name:"THE WRITER'S DESK",file:'assets/desk.webp',unlock:0},
-{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp',unlock:1},
-{id:'gates',name:'THE GATES',file:'assets/gates.webp',unlock:2},
-{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp',unlock:3},
-{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp',unlock:5},
-{id:'core',name:'THE CORE',file:'assets/core.webp',unlock:8}];
-function logLine(s){let l=$('log');l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
+{id:'desk',name:"THE WRITER'S DESK",file:'assets/desk.webp?v=211',unlock:0},
+{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=211',unlock:1},
+{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=211',unlock:2},
+{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=211',unlock:3},
+{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=211',unlock:5},
+{id:'core',name:'THE CORE',file:'assets/core.webp?v=211',unlock:8}];
+function logLine(s){let l=$('log');if(!l)return;l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
+window.addEventListener('error',e=>{try{let b=$('bootError');if(b&&!window.__sbBooted){b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e.message||e.error||'unknown').replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>'}logLine('[BOOT ERROR] '+(e.message||''))}catch(_){}});
+const SOUND_KEY='storyblocks-sound';
+function soundPrefs(){try{return JSON.parse(localStorage.getItem(SOUND_KEY))||{mood:-1,volume:.55}}catch(e){return{mood:-1,volume:.55}}}
+function saveSoundPrefs(p){try{localStorage.setItem(SOUND_KEY,JSON.stringify(p))}catch(e){}}
+function situationMood(){let st=openId?SB.getStory(openId):null;let path=st?SB.currentPath(st):[];if($('titleScreen')&&!$('titleScreen').hidden)return 3;if(busy)return 2;if(st&&choicePending(st,path))return 5;if(st&&path.length)return 0;return 4}
+function applySituationMood(){try{if(window.SourceMusic&&SourceMusic.on&&soundPrefs().mood<0)SourceMusic.setMood(situationMood())}catch(e){}}
+async function toggleMusic(){try{if(!window.SourceMusic)return false;let on=await SourceMusic.toggle();if(on){SourceMusic.volume(soundPrefs().volume);let m=soundPrefs().mood;SourceMusic.setMood(m<0?situationMood():m)}renderMusic();return on}catch(e){logLine('[SOUND] '+e.message);return false}}
+function renderMusic(){let on=!!(window.SourceMusic&&SourceMusic.on);let label=on?'MUSIC: ON':'MUSIC: OFF';for(let id of['menuMusic','hudMusic','musicToggle']){let el=$(id);if(el)el.textContent=label}let st=$('musicStatus');if(st)st.textContent=on?('Playing: '+SourceMusic.name+(soundPrefs().mood<0?' (auto — follows the story)':'')):'Analog synth, six moods — the PlantLab/Jero Terminal sound engine. Music starts on your first tap.'}
+function chime(){try{if(window.SourceMusic&&SourceMusic.on){SourceMusic.sample('Bell',76);setTimeout(()=>{try{SourceMusic.sample('Bell',83)}catch(e){}},140)}}catch(e){}}
+function showGame(target){$('titleScreen').hidden=true;$('gameWrap').hidden=false;applySituationMood();if(target){let el=$(target);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60)}}
+function showMenu(){renderMenu();$('gameWrap').hidden=true;$('titleScreen').hidden=false;applySituationMood();window.scrollTo(0,0)}
+function renderMenu(){let all=SB.stories();let c=$('menuContinue');c.disabled=!all.length;c.textContent=all.length?('CONTINUE — '+all[0].title.toUpperCase().slice(0,28)):'CONTINUE';let v=SB.verifyChain();$('menuFooter').textContent='node '+(SB.ID?SB.ID.node_id.slice(0,12)+'…':'—')+' · regula_core: '+(v.ok?'OK':'FAIL')+' · block ledger: '+(v.ok?'OK':'FAIL')+' · height '+v.height;renderMusic()}
+function renderBootModel(){let b=$('bootModel');if(!b)return;let s=SB.settings();let ls=SB.localStatus();b.textContent=s.mode==='openrouter'?'ENGINE · OPENROUTER FREE ROUTER':ls.state==='ready'?('QWEN '+ls.size.toUpperCase()+' · WEBGPU ONLINE'):ls.state==='unsupported'?'QWEN OFFLINE · NEEDS WEBGPU':ls.state==='error'?'QWEN OFFLINE · TAP TO RETRY':'QWEN · LOADING '+Math.round((ls.progress||0)*100)+'%'}
 function myaSays(s){$('myaSays').textContent=s}
 function myaCustomSays(s){myaCustom=true;myaSays(s)}
 function dl(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
@@ -77,7 +90,7 @@ function renderStory(){
       b.choices.forEach((c,ci)=>{
         let btn=document.createElement('button');btn.textContent=(b.chosen===ci?'✓ ':'▸ ')+c;
         btn.disabled=busy||(b.chosen!==null&&b.chosen!==undefined&&b.chosen!==ci);
-        btn.onclick=async()=>{myaCustom=false;SB.choose(st,b.id,ci);logLine('[CHOICE] '+c);render();await generateNext()};
+        btn.onclick=async()=>{try{if(window.SourceMusic&&SourceMusic.on)SourceMusic.click()}catch(e){}myaCustom=false;SB.choose(st,b.id,ci);logLine('[CHOICE] '+c);render();await generateNext()};
         row.append(btn);
       });
       d.append(row);
@@ -134,7 +147,7 @@ async function generateNext(){
     let out=await SB.generate(st,s=>{$('genStatus').textContent=s;renderEngineStatus()});
     let path=SB.currentPath(st);let last=path[path.length-1];
     SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:out.title,content:out.content,choices:out.choices});
-    logLine('[CHAPTER] sealed · '+out.title+' · '+out.content.split(/\s+/).length+' words · served by '+out.servedModel);
+    chime();logLine('[CHAPTER] sealed · '+out.title+' · '+out.content.split(/\s+/).length+' words · served by '+out.servedModel);
     $('genStatus').textContent='Chapter sealed at height '+SB.verifyChain().height+'.';
     $('servedBy').textContent='Last chapter served by '+out.servedModel+(out.via==='local'?' (local, on this machine)':' (OpenRouter free router)');
     busy=false;render();
@@ -149,12 +162,15 @@ function exportBundle(){let st=SB.getStory(openId);if(!st)return;dl(st.title.rep
 function renderEngineStatus(){
   let s=SB.settings();let ls=SB.localStatus();
   $('localBar').style.width=Math.round((ls.progress||0)*100)+'%';
-  $('localStatus').textContent=ls.state==='ready'?'Local Qwen ready — running on this machine.':ls.state==='unsupported'?'WebGPU is not available in this browser. Local Qwen needs WebGPU — or paste an OpenRouter key for the free router.':ls.state==='error'?ls.message:(ls.message||'Loading local Qwen…');
-  $('hudEngine').textContent=s.mode==='openrouter'?'ENGINE: OPENROUTER FREE ROUTER':ls.state==='ready'?'ENGINE: LOCAL QWEN READY':ls.state==='unsupported'?'ENGINE: LOCAL QWEN NEEDS WEBGPU':ls.state==='error'?'ENGINE: LOCAL QWEN ERROR':'ENGINE: LOCAL QWEN LOADING '+Math.round((ls.progress||0)*100)+'%';
+  $('localStatus').textContent=ls.state==='ready'?('Local Qwen '+ls.size+' ready ('+ls.model+') — running on this machine.'):ls.state==='loading'?(ls.message||'Loading local Qwen…'): ls.state==='unsupported'?'WebGPU is not available in this browser. Local Qwen needs WebGPU — or paste an OpenRouter key for the free router.':ls.state==='error'?ls.message:(ls.message||'Loading local Qwen…');
+  $('hudEngine').textContent=s.mode==='openrouter'?'ENGINE: OPENROUTER FREE ROUTER':ls.state==='ready'?('ENGINE: LOCAL QWEN '+ls.size.toUpperCase()+' READY'):ls.state==='unsupported'?'ENGINE: LOCAL QWEN NEEDS WEBGPU':ls.state==='error'?'ENGINE: LOCAL QWEN ERROR':'ENGINE: LOCAL QWEN LOADING '+Math.round((ls.progress||0)*100)+'%';
+  let bad=ls.state==='error'||ls.state==='unsupported';
+  $('localRetry').hidden=!bad;$('useFreeBtn').hidden=!bad;
+  renderBootModel();
 }
 function renderEngine(){
   let s=SB.settings();
-  $('genMode').value=s.mode;
+  $('genMode').value=s.mode;$('localSize').value=s.localSize;
   $('localBox').hidden=s.mode!=='local';
   $('orBox').hidden=s.mode!=='openrouter';
   $('orKey').value=s.key||'';
@@ -162,8 +178,11 @@ function renderEngine(){
   renderEngineStatus();
 }
 function onLocalStatus(){renderEngineStatus()}
-function render(){renderIdentity();renderList();renderStory();renderEngineStatus()}
+function render(){renderIdentity();renderList();renderStory();renderEngineStatus();renderMenu();applySituationMood()}
 function init(){
+  try{initInner();window.__sbBooted=true}catch(e){let b=$('bootError');b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e&&e.message?e.message:e).replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>';throw e}
+}
+function initInner(){
   SB.loadIdentity();SB.loadChain();SB.ensureGenesis();
   let g=$('nsGenre');for(let x of SB.GENRES){let o=document.createElement('option');o.value=x;o.textContent=x;g.append(o)}
   renderEngine();
@@ -190,9 +209,26 @@ function init(){
   $('chainFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{let p=JSON.parse(t);let cp=p.checkpoint||p.base||{height:0,hash:RC.GENESIS_PREV};let blocks=p.blocks||p;let v=RC.verifyChain(blocks,SB.ID,cp.hash);if(!v.ok)throw new Error('invalid at block '+v.failed_at+': '+v.reason);localStorage.setItem('storyblocks-chain',JSON.stringify({base:cp,blocks}));SB.loadChain();logLine('[CHAIN] imported · regula_core: OK');render()}catch(err){logLine('[CHAIN] import failed · '+err.message)}})};
   logLine('[BOOT] StoryBlocks CETI edition · node '+(SB.ID?SB.ID.node_id:'unavailable'));
   logLine('[CHAIN] regula_core height '+SB.verifyChain().height+' · '+(SB.verifyChain().ok?'OK':'FAIL'));
+  // main menu + sound wiring
+  let sp=soundPrefs();let moodSel=$('musicMood');if(window.SourceMusic){SourceMusic.moods.forEach((m,i)=>{let o=document.createElement('option');o.value=i;o.textContent=m;moodSel.append(o)})}moodSel.value=sp.mood;$('musicVol').value=Math.round(sp.volume*100);
+  moodSel.onchange=()=>{let p=soundPrefs();p.mood=parseInt(moodSel.value);saveSoundPrefs(p);if(window.SourceMusic&&SourceMusic.on)SourceMusic.setMood(p.mood<0?situationMood():p.mood);renderMusic()};
+  $('musicVol').oninput=()=>{let p=soundPrefs();p.volume=$('musicVol').value/100;saveSoundPrefs(p);if(window.SourceMusic)SourceMusic.volume(p.volume)};
+  for(let id of['menuMusic','hudMusic','musicToggle']){let el=$(id);if(el)el.onclick=toggleMusic}
+  $('menuNew').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame();$('nsTitle').focus()};
+  $('menuContinue').onclick=async()=>{let all=SB.stories();if(!all.length)return;if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();openId=all[0].id;myaCustom=false;showGame();render()};
+  $('menuSlots').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame('colList')};
+  $('menuArchive').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame('gallery')};
+  $('menuEngine').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame('genMode')};
+  $('menuHow').onclick=()=>{$('howModal').hidden=false};
+  $('howClose').onclick=()=>{$('howModal').hidden=true};
+  $('hudMenu').onclick=showMenu;
+  $('bootModel').onclick=()=>{let ls=SB.localStatus();if(SB.settings().mode==='local'&&(ls.state==='error'||ls.state==='unsupported'||ls.state==='idle')){SB.resetLocal();logLine('[LOCAL] retrying Qwen load…');SB.preloadLocal(onLocalStatus)}else showGame('genMode')};
+  $('localSize').onchange=()=>{let s2=SB.settings();s2.localSize=$('localSize').value;SB.saveSettings(s2);SB.resetLocal();logLine('[LOCAL] model size set to '+s2.localSize+' — reloading…');SB.preloadLocal(onLocalStatus);renderEngineStatus()};
+  $('localRetry').onclick=()=>{SB.resetLocal();logLine('[LOCAL] retrying Qwen load…');SB.preloadLocal(onLocalStatus);renderEngineStatus()};
+  $('useFreeBtn').onclick=()=>{let s2=SB.settings();s2.mode='openrouter';SB.saveSettings(s2);renderEngine();$('orKey').focus();logLine('[ENGINE] switched to OpenRouter free router')};
   render();
   let s=SB.settings();
-  if(s.mode==='local'){logLine('[LOCAL] auto-loading Qwen2.5-3B in this browser…');$('genStatus').textContent='Local Qwen auto-loading…';SB.preloadLocal(onLocalStatus).then(()=>{renderEngineStatus();if(SB.localStatus().state==='ready'){logLine('[LOCAL] Qwen ready — chapters generate on this machine');$('genStatus').textContent='Local Qwen ready.'}else if(SB.localStatus().state==='unsupported'){$('genStatus').textContent='Local Qwen needs WebGPU — or paste an OpenRouter key for the free router.'}})}
+  if(s.mode==='local'){logLine('[LOCAL] auto-loading Qwen '+SB.pickLocalSize()+' in this browser…');$('genStatus').textContent='Local Qwen auto-loading…';SB.preloadLocal(onLocalStatus).then(()=>{renderEngineStatus();let ls=SB.localStatus();if(ls.state==='ready'){logLine('[LOCAL] Qwen '+ls.size+' ready — chapters generate on this machine');$('genStatus').textContent='Local Qwen '+ls.size+' ready.'}else if(ls.state==='unsupported'){$('genStatus').textContent='Local Qwen needs WebGPU — or paste an OpenRouter key for the free router.'}else if(ls.state==='error'){$('genStatus').textContent='Local Qwen could not load here — retry, pick a smaller size, or use the free router.'}})}
   else{$('genStatus').textContent='OpenRouter free router selected — paste your key to write.'}
 }
 document.addEventListener('DOMContentLoaded',init);

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.1.1 — Phone Fix, Main Menu, Sound Engine (2026-12-15)
+
+- Fixed the phone boot: scripts and artwork are cache-versioned so a
+  stale cached engine can never mix with a new page, and a boot guard
+  surfaces errors with a fresh-reload path instead of a dead HUD.
+- Local Qwen now fits the device: 1.5B on phones, 3B on
+  desktop-class machines, 0.5B lightest — selectable in the Engine
+  panel, with automatic fallback to a smaller size if a model does
+  not fit. Loading uses the same jsdelivr WebLLM build as Jero
+  Terminal, probes the WebGPU adapter first, and routes honestly to
+  the free router when local cannot run.
+- Jero Terminal-style main menu: title screen with NEW MISSION,
+  CONTINUE, SAVE SLOTS, ARCHIVE, SETTINGS / ENGINE, HOW TO PLAY,
+  music toggle, and a live Qwen status button.
+- Sound engine: the PlantLab/Jero Terminal analog synth with six
+  moods that follow the story (menu, writing, gates, generating),
+  volume and mood controls, and a seal chime.
+
 ## 2.1.0 — The Terminal World (2026-12-15)
 
 - StoryBlocks now plays like a Jero Terminal world game: hero desk
