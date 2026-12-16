@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const memory=el('p','lab-detail','Mya can help you make sense of your next scene.');companionBody.append(memory);
  companionBody.append(button('Read Mya’s message aloud',()=>{if(!('speechSynthesis'in window)){memory.textContent='Speech synthesis is not available in this browser.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(by('myaSays').textContent);u.rate=.92;u.pitch=1;u.lang='en-CA';speechSynthesis.speak(u)}));
  companionBody.append(button('Review the mission notes',()=>{const st=getStory();if(!st){memory.textContent='Start a mission and we can review your notes.';return}const m=meta(st);const entries=Object.entries(m).filter(([,v])=>v);memory.textContent=entries.length?entries.map(([k,v])=>k.toUpperCase()+': '+v).join(' • '):'No world notes yet. Let’s record the characters and the questions we still have.'}));
+ const tutorial=button('Play introductory mission (offline)',()=>{if(busy)return;const st=SB.createStory({title:'The Forgotten Signal',genre:'science fiction',plot:'Toronto, 1998. A signal arrives from a forgotten terminal.',pages:1});openId=st.id;SB.addBlock(st,{title:'The signal',content:'Rain traces the window. Mya places a battered notebook beside the CRT. A message on the screen repeats every thirty seconds: PLEASE DO NOT CLOSE THE CONNECTION. She looks at you. “We can investigate, but we should not answer until we know who is listening.”',choices:['Inspect the notebook','Trace the incoming signal']});myaCustom=false;showGame();render();});by('menuNew').after(tutorial);
  const focus=button('Scene mode',()=>{const on=by('colStory').classList.toggle('lab-reader-focus');focus.textContent=on?'Full manuscript':'Scene mode';focus.setAttribute('aria-pressed',String(on))});by('reader').before(focus);
  const custom=el('div','lab-custom'), customInput=el('input');customInput.maxLength=120;customInput.placeholder='Or write your own next action…';customInput.setAttribute('aria-label','Custom story action');
  const customSubmit=button('Seal custom action',async()=>{const st=getStory();if(!st||busy)return;const path=SB.currentPath(st),last=path[path.length-1],value=customInput.value.trim();if(!value||!last||!choicePending(st,path))return;try{if(!SB.chooseCustom(st,last.id,value))return;customInput.value='';myaCustom=false;logLine('[CHOICE] '+value);render();await generateNext()}catch(e){logLine('[LAB] '+e.message)}},'primary');
@@ -49,10 +50,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  function renderLab(){
    const st=getStory(),path=st?SB.currentPath(st):[],n=path.length,choices=path.filter(b=>b.chosen!==null&&b.chosen!==undefined).length;
    const xp=n*100+choices*35;const rank=xp>=1200?'Narrative architect':xp>=500?'Worldbuilder':xp>=150?'Story weaver':'Apprentice';
-   const headline=el('strong','',rank+' · '+xp+' XP');const track=el('div','lab-progress'),fill=el('i');fill.style.width=Math.min(100,(xp%500)/5)+'%';track.append(fill);
+   const headline=el('strong','',rank+' · '+xp+' XP');const track=el('div','lab-progress'),fill=el('i');fill.style.width=Math.min(100,xp>=1200?100:xp>=500?(xp-500)/7:xp>=150?(xp-150)/3.5:xp/1.5)+'%';track.append(fill);
    const mission=!st?'Start a mission at the writing desk.':!n?'Draft the first scene.':choicePending(st,path)?'Choose a gate or enter your own action.':'Continue the story or explore the archive.';
    progressBody.replaceChildren(headline,track,el('div','lab-detail',n+' chapters · '+choices+' decisions · '+mission));
-   custom.hidden=!(st&&choicePending(st,path));customSubmit.disabled=busy;customInput.disabled=busy;
+   custom.hidden=!(st&&choicePending(st,path));custom.style.display=custom.hidden?'none':'grid';customSubmit.disabled=busy;customInput.disabled=busy;
    if(current!==(st?st.id:null)){current=st?st.id:null;const m=st?meta(st):{};for(const k of Object.keys(fields))fields[k].value=m[k]||'';saved.textContent=st?'Notes are private to this browser.':'Open a mission to start.'}
    form.querySelectorAll('textarea,button').forEach(n=>n.disabled=!st);
    mapBody.replaceChildren();
