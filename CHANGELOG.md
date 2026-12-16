@@ -1,4 +1,12 @@
 # Changelog
+## 2.2.2 — Fifteen turns, no hangs
+
+- **Streaming generation**: local Qwen now writes in front of you — words appear in the reader as they are generated, with a live elapsed/token counter.
+- **Stall watchdog**: if the model produces no words for 60 seconds (a phone GPU hang), generation aborts cleanly with an honest message and a working retry instead of freezing forever. Overall cap 5 minutes per chapter.
+- **OpenRouter timeout**: free-router calls abort after 2 minutes with a clear retry message.
+- **Token budget scales with Pages per chapter** (400 + 260/page, capped 1600) so long chapters are not starved and short ones stay quick.
+- Verified with a 15-turn playtest: 30 blocks sealed, branch map charted, chain verifies — plus unit tests for streaming assembly and the stall watchdog.
+
 ## 2.2.1 — Pages, not a pile
 
 - **Paged navigation**: the lab is now one screen at a time — Story, Branch Map, Missions, Archive, Engine, Node — with a sticky tab bar. The main menu leads to pages; nothing shares a page with anything else.

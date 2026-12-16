@@ -3,14 +3,14 @@
 const $=id=>document.getElementById(id);
 let openId=null,busy=false,myaCustom=false;
 const SCENES=[
-{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=221',unlock:0},
-{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=221',unlock:1},
-{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=221',unlock:2},
-{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=221',unlock:3},
-{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=221',unlock:4},
-{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=221',unlock:5},
-{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=221',unlock:6},
-{id:'core',name:'THE CORE',file:'assets/core.webp?v=221',unlock:8}];
+{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=222',unlock:0},
+{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=222',unlock:1},
+{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=222',unlock:2},
+{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=222',unlock:3},
+{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=222',unlock:4},
+{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=222',unlock:5},
+{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=222',unlock:6},
+{id:'core',name:'THE CORE',file:'assets/core.webp?v=222',unlock:8}];
 function logLine(s){let l=$('log');if(!l)return;l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
 window.addEventListener('error',e=>{try{let b=$('bootError');if(b&&!window.__sbBooted){b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e.message||e.error||'unknown').replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>'}logLine('[BOOT ERROR] '+(e.message||''))}catch(_){}});
 const SOUND_KEY='storyblocks-sound';
@@ -166,8 +166,14 @@ async function seedIdea(){
 async function generateNext(){
   let st=SB.getStory(openId);if(!st||busy)return;
   busy=true;myaCustom=false;$('genBtn').disabled=true;renderStory();
+  let live=document.createElement('div');live.className='block liveBlock';
+  live.innerHTML='<h3>WRITING…</h3><p class="liveText"></p>';
+  $('reader').append(live);live.scrollIntoView({behavior:'smooth',block:'end'});
+  let onStatus=s=>{$('genStatus').textContent=s;renderEngineStatus()};
+  onStatus.stream=t=>{let p=live.querySelector('.liveText');if(p)p.textContent=t.replace(/\n*CHOICE:[^\n]*/gi,'').trim()};
   try{
-    let out=await SB.generate(st,s=>{$('genStatus').textContent=s;renderEngineStatus()});
+    let out=await SB.generate(st,onStatus);
+    live.remove();
     let path=SB.currentPath(st);let last=path[path.length-1];
     SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:out.title,content:out.content,choices:out.choices});
     chime();logLine('[CHAPTER] sealed · '+out.title+' · '+out.content.split(/\s+/).length+' words · served by '+out.servedModel);
@@ -176,6 +182,7 @@ async function generateNext(){
     busy=false;render();
     myaCustomSays('Sealed. '+out.title+' is on the chain — now the gates. Choose well; the choice seals too.');
   }catch(e){
+    live.remove();
     logLine('[GEN] '+e.message);$('genStatus').textContent=e.message;
     busy=false;render();myaCustomSays('That door did not open: '+e.message);
   }finally{$('genBtn').disabled=false}

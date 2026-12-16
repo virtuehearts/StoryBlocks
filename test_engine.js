@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const storage=new Map();
-const ctx=vm.createContext({console,TextEncoder,Uint8Array,Uint32Array,DataView,Math,JSON,Date,setTimeout,clearTimeout,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+const ctx=vm.createContext({console,TextEncoder,Uint8Array,Uint32Array,DataView,Math,JSON,Date,setTimeout,clearTimeout,setInterval,clearInterval,AbortController,crypto:require('node:crypto').webcrypto,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
 vm.runInContext(fs.readFileSync('identity.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('engine.js','utf8'),ctx);
 const run=s=>vm.runInContext(s,ctx);

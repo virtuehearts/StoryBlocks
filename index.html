@@ -3,8 +3,8 @@
 body:after{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0,transparent 3px,#0002 4px);z-index:50}
 a{color:#a6efae}button{background:#0b1512;color:#a6efae;border:1px solid #2a4a3a;padding:8px 11px;cursor:pointer;font:inherit;font-size:12px}button:hover{background:#123024}button:disabled{opacity:.5;cursor:wait}button.primary{background:#a3e5b9;color:#07130b;font-weight:700;border-color:#a3e5b9}button.primary:hover{background:#c2f5cf}
 input,select,textarea{background:#08110d;color:#e6f5e2;border:1px solid #2a4a3a;padding:8px;font:inherit;width:100%}
-.hero{position:relative;background:url('assets/lab-desk.webp?v=221') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
-.titleScreen{min-height:100dvh;background:radial-gradient(60% 45% at 78% 62%,#ffb34726,transparent 70%),linear-gradient(90deg,#03080bf2 0%,#03080bb5 30%,#03080b18 75%),url('assets/lab-desk.webp?v=221') center/cover no-repeat;display:flex;flex-direction:column;padding:clamp(24px,7vw,90px);position:relative;justify-content:center}
+.hero{position:relative;background:url('assets/lab-desk.webp?v=222') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
+.titleScreen{min-height:100dvh;background:radial-gradient(60% 45% at 78% 62%,#ffb34726,transparent 70%),linear-gradient(90deg,#03080bf2 0%,#03080bb5 30%,#03080b18 75%),url('assets/lab-desk.webp?v=222') center/cover no-repeat;display:flex;flex-direction:column;padding:clamp(24px,7vw,90px);position:relative;justify-content:center}
 .titleScreen h1{font-size:clamp(34px,6vw,84px);font-weight:900;letter-spacing:-.02em;line-height:.94;text-shadow:0 0 35px #70d9bc66;color:#e8fff2;margin:18px 0 10px;max-width:680px}
 .titleScreen h2{color:#e8b97c;letter-spacing:.25em;font-size:clamp(13px,2.4vw,20px);margin:8px 0 22px;font-weight:400}
 .menu{width:min(340px,100%);display:grid;gap:7px}.menu button{padding:13px 16px;background:#091719dc;letter-spacing:.12em;text-align:left}.menu button.primary{background:#a3e5b9;color:#07130b;font-weight:700}.menu button:disabled{opacity:.45}
@@ -146,7 +146,7 @@ main{display:block;max-width:880px;margin:0 auto;padding:14px}
 </section>
 <section class="screen on" id="screen-story"><div class="scrTitle">// THE STORY DESK</div>
 <div class="panel"><div class="panelhead" id="storyHead">NO MISSION OPEN</div>
-<img class="scene" id="sceneArt" src="assets/lab-desk.webp?v=221" alt="The writer's desk, rain over Toronto">
+<img class="scene" id="sceneArt" src="assets/lab-desk.webp?v=222" alt="The writer's desk, rain over Toronto">
 <div class="sceneBar"><span id="sceneName">THE WRITER'S DESK</span><span id="missionLine">MISSION: start a story, or load a save slot.</span></div>
 <div class="panelbody"><div class="meter"><span>STORY INTEGRITY</span><b id="integrityVal">0%</b></div><div class="track"><i id="integrityBar"></i></div></div>
 </div>
@@ -160,12 +160,12 @@ main{display:block;max-width:880px;margin:0 auto;padding:14px}
 <input type="file" id="importFile" accept=".json" hidden>
 </div>
 </div></div>
-</section><section class="screen" id="screen-map"><div class="scrTitle">// BRANCH MAP — EVERY PATH YOU SEALED</div><div class="panel"><div class="panelhead">BRANCH MAP</div><img class="scene" src="assets/lab-branch.webp?v=221" alt="Mya studying the branch map" style="max-height:180px;object-fit:cover"><div class="panelbody"><div class="bmap" id="branchMap"><p class="sub">Open a mission and its branches will chart here — main path, side paths, and the sealed nodes still waiting.</p></div><div class="blegend"><b>●</b> main path · <span style="color:#e8b97c">○</span> side branch · 🔒 sealed node (an untaken choice). Tap a node to jump to its chapter.</div></div></div>
+</section><section class="screen" id="screen-map"><div class="scrTitle">// BRANCH MAP — EVERY PATH YOU SEALED</div><div class="panel"><div class="panelhead">BRANCH MAP</div><img class="scene" src="assets/lab-branch.webp?v=222" alt="Mya studying the branch map" style="max-height:180px;object-fit:cover"><div class="panelbody"><div class="bmap" id="branchMap"><p class="sub">Open a mission and its branches will chart here — main path, side paths, and the sealed nodes still waiting.</p></div><div class="blegend"><b>●</b> main path · <span style="color:#e8b97c">○</span> side branch · 🔒 sealed node (an untaken choice). Tap a node to jump to its chapter.</div></div></div>
 <div class="panel"><div class="panelhead">TERMINAL</div><div class="panelbody"><div id="log"></div></div></div>
 </section>
 <aside id="panelBank">
 <div class="panel"><div class="panelhead">MYA — YOUR GUIDE</div><div class="panelbody">
-<div class="myaRow"><img src="assets/mya.webp?v=221" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
+<div class="myaRow"><img src="assets/mya.webp?v=222" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
 <div id="assistList" style="margin-top:9px"></div>
 <p class="sub">Mya assists on the mission with the engine you picked — local Qwen by default. She weighs choices and seeds ideas; she never chooses for you.</p>
 </div></div>
@@ -221,5 +221,5 @@ main{display:block;max-width:880px;margin:0 auto;padding:14px}
 <div class="row"><button class="primary" id="howClose">BACK TO THE TERMINAL</button></div>
 </div></div>
 <div id="bootError" hidden></div>
-<script src="identity.js?v=221"></script><script src="engine.js?v=221"></script><script src="music.js?v=221"></script><script src="app.js?v=221"></script>
+<script src="identity.js?v=222"></script><script src="engine.js?v=222"></script><script src="music.js?v=222"></script><script src="app.js?v=222"></script>
 </body></html>

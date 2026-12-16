@@ -109,6 +109,35 @@ async function loadLocal(onStatus){
 }
 function resetLocal(){LOCAL.engine=null;LOCAL.promise=null;LOCAL.modelId=null;LOCAL.size=null;LOCAL.attempts=[];LOCAL.state='idle';LOCAL.progress=0;LOCAL.message='Local Qwen standing by'}
 function preloadLocal(onStatus){return loadLocal(onStatus).catch(()=>null)}
+
+/* Streaming local generation: words appear as they are written, and a
+   stall watchdog (no token for 60s) aborts cleanly instead of hanging
+   the phone forever. Overall cap 300s. */
+async function streamLocal(engine,messages,temperature,maxTokens,hooks){
+  let say=hooks&&hooks.text?hooks.text:null;
+  let onStream=hooks&&hooks.stream?hooks.stream:null;
+  let stallMs=(hooks&&hooks.stallMs)||60000;
+  let started=Date.now();let lastToken=Date.now();let text='';let tokens=0;
+  let timer=null;let watchdog=null;let rejectStall=null;
+  let stallPromise=new Promise((_,rej)=>{rejectStall=rej});
+  if(say){timer=setInterval(()=>{let el=Math.round((Date.now()-started)/1000);say('Local Qwen is writing\u2026 '+Math.floor(el/60)+':'+String(el%60).padStart(2,'0')+' \u00b7 '+tokens+' tokens')},1000)}
+  watchdog=setInterval(()=>{
+    if(Date.now()-lastToken>stallMs){try{engine.interruptGenerate&&engine.interruptGenerate()}catch(e){}rejectStall(new Error('Local Qwen stalled mid-chapter (no words for '+Math.round(stallMs/1000)+'s on this device). Press Generate to try again, or switch to the free router in Engine.'))}
+    else if(Date.now()-started>300000){try{engine.interruptGenerate&&engine.interruptGenerate()}catch(e){}rejectStall(new Error('Local Qwen took over 5 minutes on this chapter. Press Generate to try again, or lower Pages per chapter.'))}
+  },Math.max(50,Math.min(5000,stallMs/2)));
+  try{
+    let stream=await engine.chat.completions.create({messages,temperature,max_tokens:maxTokens,stream:true});
+    let it=stream[Symbol.asyncIterator]();
+    while(true){
+      let r=await Promise.race([it.next(),stallPromise]);
+      if(r.done)break;
+      let chunk=r.value;
+      let d=chunk&&chunk.choices&&chunk.choices[0]&&chunk.choices[0].delta?chunk.choices[0].delta.content:'';
+      if(d){text+=d;tokens++;lastToken=Date.now();if(onStream)onStream(text)}
+    }
+  }finally{if(timer)clearInterval(timer);if(watchdog)clearInterval(watchdog)}
+  return text;
+}
 /* ---------- one chat door for both engines ---------- */
 async function chat(messages,hooks,maxTokens){
   let s=settings();
@@ -117,8 +146,8 @@ async function chat(messages,hooks,maxTokens){
     if(!s.key)throw new Error('Paste your OpenRouter API key first — StoryBlocks runs it on the free router only ('+FREE_ROUTER+').');
     if(say)say('Asking the OpenRouter free router…');
     let res;
-    try{res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+s.key,'Content-Type':'application/json','HTTP-Referer':'https://ceti.darknet.ca/storyblocks/','X-Title':'StoryBlocks CETI'},body:JSON.stringify({model:FREE_ROUTER,temperature:s.temperature,max_tokens:maxTokens||900,messages})})}
-    catch(e){throw new Error('Could not reach OpenRouter: '+(e&&e.message?e.message:e))}
+    try{let ctl=new AbortController();let to=setTimeout(()=>ctl.abort(),120000);try{res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Authorization':'Bearer '+s.key,'Content-Type':'application/json','HTTP-Referer':'https://ceti.darknet.ca/storyblocks/','X-Title':'StoryBlocks CETI'},body:JSON.stringify({model:FREE_ROUTER,temperature:s.temperature,max_tokens:maxTokens||900,messages})})}finally{clearTimeout(to)}}
+    catch(e){throw new Error(e&&e.name==='AbortError'?'OpenRouter took over 2 minutes — press Generate to try again.':'Could not reach OpenRouter: '+(e&&e.message?e.message:e))}
     let data=null;try{data=await res.json()}catch(e){}
     if(!res.ok)throw new Error((data&&data.error&&data.error.message)||('OpenRouter error '+res.status+(res.status===401?' — check the key':res.status===429?' — free-router rate limit, wait a minute':'')));
     let text=data&&data.choices&&data.choices[0]&&data.choices[0].message?data.choices[0].message.content:'';
@@ -127,8 +156,7 @@ async function chat(messages,hooks,maxTokens){
   }
   let engine=await loadLocal(hooks&&hooks.local?hooks.local:null);
   if(say)say('Local Qwen is writing…');
-  let reply=await engine.chat.completions.create({messages,temperature:s.temperature,max_tokens:maxTokens||900});
-  let text=reply&&reply.choices&&reply.choices[0]&&reply.choices[0].message?reply.choices[0].message.content:'';
+  let text=await streamLocal(engine,messages,s.temperature,maxTokens||900,hooks);
   if(!text)throw new Error('Local Qwen returned an empty reply — press Generate again.');
   return{text,servedModel:LOCAL.modelId||LOCAL_MODEL_ID,via:'local'};
 }
@@ -157,8 +185,9 @@ function buildMessages(st){
 }
 function parseGen(text){let lines=String(text||'').split(/\n+/);let choices=[];let body=[];for(let l of lines){let m=l.match(/^\s*(?:[-*\d.)\s]*)?CHOICE:\s*(.+)/i);if(m&&choices.length<2)choices.push(m[1].trim().slice(0,120));else body.push(l)}return{content:body.join('\n').trim(),choices}}
 async function generate(st,onStatus){
-  let hooks={text:s=>{if(onStatus)onStatus(s)},local:st2=>{if(onStatus)onStatus(st2.message)}};
-  let r=await chat(buildMessages(st),hooks,900);
+  let hooks={text:s=>{if(onStatus)onStatus(s)},local:st2=>{if(onStatus)onStatus(st2.message)},stream:t=>{if(onStatus&&onStatus.stream)onStatus.stream(t)}};
+  let budget=Math.min(1600,400+(st.pages||1)*260);
+  let r=await chat(buildMessages(st),hooks,budget);
   let out=parseGen(r.text);
   if(!out.content)throw new Error('The model returned no story text — press Generate again.');
   if(out.choices.length<2){
@@ -198,6 +227,6 @@ async function storySeed(genre,onStatus){
   if(!seed.title&&!seed.plot)throw new Error('Mya could not seed a story that time — try again.');
   seed.servedModel=r.servedModel;seed.via=r.via;return seed;
 }
-return{GENRES,LOCAL_MODEL_ID,LOCAL_MODELS,FREE_ROUTER,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,resetLocal,localStatus,pickLocalSize,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
+return{GENRES,LOCAL_MODEL_ID,LOCAL_MODELS,FREE_ROUTER,streamLocal,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,resetLocal,localStatus,pickLocalSize,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
 })();
 if(typeof module!=='undefined')module.exports=SB;
