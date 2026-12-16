@@ -1,4 +1,10 @@
 # Changelog
+## 2.2.3 — Your decision, your words
+
+- **Write your own decision**: at every block, take one of the model's two gates — or type your own decision, up to 280 characters. It seals to the chain like any choice (`choice_added` + `choice` blocks) and the next chapter is generated from your words.
+- **Blinking terminal cursor**: an "AWAITING DECISION ▊" prompt pulses at every open gate, and a cursor rides the end of the streaming text while Qwen writes.
+- Live 280-character counter on the decision box. Tests cover the cap, the seal, the prompt carrying your decision into the next chapter, and verification after.
+
 ## 2.2.2 — Fifteen turns, no hangs
 
 - **Streaming generation**: local Qwen now writes in front of you — words appear in the reader as they are generated, with a live elapsed/token counter.

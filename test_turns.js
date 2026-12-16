@@ -32,6 +32,24 @@ const run = s => vm.runInContext(s, ctx);
   assert.ok(v.ok, 'story verifies after 15 turns: ' + JSON.stringify(v));
   assert.equal(fetchCalls, 15, 'one model call per turn');
 
+
+  // custom 280-char decision: cap, seal, continue, verify
+  let out3=await run(`SB.generate(SB.getStory('${st.id}'))`);
+  let path3=run(`SB.currentPath(SB.getStory('${st.id}'))`);
+  let last3=path3[path3.length-1];
+  let b3=run(`SB.addBlock(SB.getStory('${st.id}'),{parent:'${last3.id}',via:${JSON.stringify(last3.choices[last3.chosen])},title:'Gate',content:'Two gates stood open.',choices:['Left','Right']})`);
+  let long="Elara refuses both gates and broadcasts the Guardian's own source code to every terminal in the flooded city, signing it with her name so no one can pretend they did not see it, then walks into the plaza unarmed to talk. "+'x'.repeat(200);
+  let r1=run(`SB.addCustomChoice(SB.getStory('${st.id}'),'${b3.id}',${JSON.stringify(long)})`);
+  assert.ok(r1&&r1.added,'custom choice added');
+  assert.equal(r1.block.choices[r1.index].length,280,'custom choice capped at 280');
+  run(`SB.choose(SB.getStory('${st.id}'),'${b3.id}',${r1.index})`);
+  let msgs=run(`SB.buildMessages(SB.getStory('${st.id}'))`);
+  assert.ok(msgs[1].content.includes('broadcasts the Guardian'),'next prompt carries the custom decision');
+  let out4=await run(`SB.generate(SB.getStory('${st.id}'))`);
+  assert.equal(out4.choices.length,2,'story continues after custom decision');
+  let v2=run(`SB.verifyStory(SB.getStory('${st.id}'))`);
+  assert.ok(v2.ok,'verify ok after custom decision: '+JSON.stringify(v2));
+
   async function* goodGen() {
     yield { choices: [{ delta: { content: 'The bell ' } }] };
     yield { choices: [{ delta: { content: 'tolled twice.' } }] };

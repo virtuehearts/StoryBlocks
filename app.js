@@ -3,14 +3,14 @@
 const $=id=>document.getElementById(id);
 let openId=null,busy=false,myaCustom=false;
 const SCENES=[
-{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=222',unlock:0},
-{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=222',unlock:1},
-{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=222',unlock:2},
-{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=222',unlock:3},
-{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=222',unlock:4},
-{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=222',unlock:5},
-{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=222',unlock:6},
-{id:'core',name:'THE CORE',file:'assets/core.webp?v=222',unlock:8}];
+{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=223',unlock:0},
+{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=223',unlock:1},
+{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=223',unlock:2},
+{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=223',unlock:3},
+{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=223',unlock:4},
+{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=223',unlock:5},
+{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=223',unlock:6},
+{id:'core',name:'THE CORE',file:'assets/core.webp?v=223',unlock:8}];
 function logLine(s){let l=$('log');if(!l)return;l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
 window.addEventListener('error',e=>{try{let b=$('bootError');if(b&&!window.__sbBooted){b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e.message||e.error||'unknown').replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>'}logLine('[BOOT ERROR] '+(e.message||''))}catch(_){}});
 const SOUND_KEY='storyblocks-sound';
@@ -117,6 +117,17 @@ function renderStory(){
         row.append(btn);
       });
       d.append(row);
+      if(b.chosen===null||b.chosen===undefined){
+        let cd=document.createElement('div');cd.className='customDecision';
+        cd.innerHTML='<div class="cdHead">AWAITING DECISION <span class="cursor"></span></div><label>OR WRITE YOUR OWN — UP TO 280 CHARACTERS</label>';
+        let ta=document.createElement('textarea');ta.maxLength=280;ta.rows=3;ta.placeholder='Elara does something neither gate offered…';ta.disabled=busy;
+        let meta=document.createElement('div');meta.className='cdMeta';meta.textContent='0 / 280';
+        ta.oninput=()=>{meta.textContent=ta.value.length+' / 280'};
+        let go=document.createElement('button');go.className='primary';go.textContent='SEAL MY DECISION';go.disabled=busy;
+        go.onclick=async()=>{let t=ta.value.trim();if(!t){ta.focus();return}try{if(window.SourceMusic&&SourceMusic.on)SourceMusic.click()}catch(e){}myaCustom=false;let r=SB.addCustomChoice(st,b.id,t);if(!r)return;SB.choose(st,b.id,r.index);logLine('[CHOICE] yours · '+t);render();await generateNext()};
+        cd.append(ta);cd.append(meta);cd.append(go);
+        d.append(cd);
+      }
     }
     r.append(d);
   });

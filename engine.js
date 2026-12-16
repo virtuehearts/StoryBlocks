@@ -33,7 +33,18 @@ function putStory(st){let all=stories();let i=all.findIndex(s=>s.id===st.id);st.
 function deleteStory(id){saveStories(stories().filter(s=>s.id!==id));seal({kind:'story_deleted',story:id})}
 function currentPath(st){let path=[];let cur=st.blocks.find(b=>!b.parent)||null;while(cur){path.push(cur);if(cur.chosen===null||cur.chosen===undefined)break;cur=st.blocks.find(b=>b.parent===cur.id&&b.via===cur.choices[cur.chosen])||null}return path}
 function addBlock(st,{parent=null,via='',title='',content='',choices=[]}){let b={id:uid(),parent,via,title:title.slice(0,90),content,choices:choices.slice(0,2),chosen:null,hash:contentHash(content),seal:null};let blk=seal({kind:'block',story:st.id,block:b.id,content_hash:b.hash,via:via.slice(0,120)});if(blk)b.seal=blk.block_hash;st.blocks.push(b);putStory(st);return b}
-function choose(st,blockId,idx){let b=st.blocks.find(x=>x.id===blockId);if(!b||!b.choices[idx])return null;b.chosen=idx;seal({kind:'choice',story:st.id,block:b.id,choice:b.choices[idx].slice(0,120)});putStory(st);return b}
+function choose(st,blockId,idx){let b=st.blocks.find(x=>x.id===blockId);if(!b||!b.choices[idx])return null;b.chosen=idx;seal({kind:'choice',story:st.id,block:b.id,choice:b.choices[idx].slice(0,280)});putStory(st);return b}
+function addCustomChoice(st,blockId,text){
+  let b=st.blocks.find(x=>x.id===blockId);if(!b)return null;
+  let t=String(text||'').replace(/\s+/g,' ').trim().slice(0,280);
+  if(!t)return null;
+  let existing=b.choices.indexOf(t);
+  if(existing>=0)return{block:b,index:existing,added:false};
+  b.choices.push(t);
+  seal({kind:'choice_added',story:st.id,block:b.id,choice:t});
+  putStory(st);
+  return{block:b,index:b.choices.length-1,added:true};
+}
 function editBlock(st,blockId,content){let b=st.blocks.find(x=>x.id===blockId);if(!b)return null;b.content=content;b.hash=contentHash(content);let blk=seal({kind:'block_edited',story:st.id,block:b.id,content_hash:b.hash});if(blk)b.seal=blk.block_hash;putStory(st);return b}
 function verifyStory(st){let v=verifyChain();let seals=new Map();for(let blk of CHAIN.blocks){if(blk.payload&&blk.payload.block&&(blk.payload.kind==='block'||blk.payload.kind==='block_edited'))seals.set(blk.payload.block,blk)}let checked=0,anchored=0;for(let b of st.blocks){if(contentHash(b.content)!==b.hash)return{ok:false,reason:'content changed after sealing: block '+b.id};let s=seals.get(b.id);if(s){if(s.payload.content_hash!==b.hash)return{ok:false,reason:'seal hash mismatch: block '+b.id};checked++}else anchored++}return{ok:v.ok,chain:v,checked,anchored,reason:v.ok?'':'chain: '+v.reason}}
 function exportBundle(st){return{format:'storyblocks/2',exported:new Date().toISOString(),node:ID?{node_id:ID.node_id,fingerprint:ID.fingerprint,btc:RC.btcAddress(ID)}:null,story:st,chain:{checkpoint:CHAIN.base,blocks:CHAIN.blocks}}}
@@ -227,6 +238,6 @@ async function storySeed(genre,onStatus){
   if(!seed.title&&!seed.plot)throw new Error('Mya could not seed a story that time — try again.');
   seed.servedModel=r.servedModel;seed.via=r.via;return seed;
 }
-return{GENRES,LOCAL_MODEL_ID,LOCAL_MODELS,FREE_ROUTER,streamLocal,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,resetLocal,localStatus,pickLocalSize,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
+return{GENRES,LOCAL_MODEL_ID,LOCAL_MODELS,FREE_ROUTER,streamLocal,addCustomChoice,buildMessages,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,resetLocal,localStatus,pickLocalSize,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
 })();
 if(typeof module!=='undefined')module.exports=SB;
