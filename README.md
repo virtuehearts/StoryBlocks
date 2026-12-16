@@ -89,7 +89,7 @@ One identity format, one ledger format, every release linked:
 StoryBlocks is complete and free. If it helped you write, real support
 keeps the lights on at Darknet.ca Labs:
 
-**BTC:** `bc1q9eujwgks3r8sx2tscd68m9wsh7af2wkgry2w4n`
+**BTC:** `bc1pf694qwsg6xlm8c0wd6q2uec48fyv3ejd7h3e4vtpkgdmjjqs3mds68x0lz`
 
 ## Legacy
 
