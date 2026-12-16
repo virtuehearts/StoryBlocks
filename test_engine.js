@@ -67,4 +67,17 @@ let v=run(`SB.verifyStory(SB.getStory('${st.id}'))`);
 assert.ok(v.ok&&v.anchored>0,'pruned seals checkpoint-anchored, story verifies');
 // identity.dat compatibility with jero-terminal format
 assert.equal(run("RC.btcAddress(RC.identityFromDict({secret:'0000000000000000000000000000000000000000000000000000000000000001'}))"),'1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH','same identity derivation as siblings');
+
+// Narrative Lab: custom action is signed, follows the path and cannot be overwritten.
+let labStory=run("SB.createStory({title:'Lab test',genre:'mystery'})");
+let labBlock=run("SB.addBlock(SB.getStory('"+labStory.id+"'),{title:'Opening',content:'A light flickers.',choices:['Wait','Leave']})");
+assert.ok(run("SB.chooseCustom(SB.getStory('"+labStory.id+"'),'"+labBlock.id+"','Inspect the relay')"));
+assert.equal(run("SB.getStory('"+labStory.id+"').blocks[0].choices[2]"),'Inspect the relay');
+assert.equal(run("SB.choose(SB.getStory('"+labStory.id+"'),'"+labBlock.id+"',0)"),null,'cannot overwrite a sealed decision');
+assert.equal(run("SB.chooseCustom(SB.getStory('"+labStory.id+"'),'"+labBlock.id+"','Another action')"),null,'cannot reseal custom decision');
+run("SB.addBlock(SB.getStory('"+labStory.id+"'),{parent:'"+labBlock.id+"',via:'Inspect the relay',title:'Next',content:'A signal returns.',choices:[]})");
+assert.equal(run("SB.currentPath(SB.getStory('"+labStory.id+"')).length"),2);
+assert.ok(run("SB.verifyStory(SB.getStory('"+labStory.id+"')).ok"));
+assert.ok(run("SB.CHAIN.blocks.some(b=>b.payload.kind==='choice'&&b.payload.choice==='Inspect the relay')"));
+
 setTimeout(()=>console.log('PASS: identity, genesis, sealing, choice path, tamper rejection, generator settings + free-router lock, bundle round-trip, checkpoint pruning'),150);
