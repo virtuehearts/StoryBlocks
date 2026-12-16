@@ -3,21 +3,23 @@
 const $=id=>document.getElementById(id);
 let openId=null,busy=false,myaCustom=false;
 const SCENES=[
-{id:'desk',name:"THE WRITER'S DESK",file:'assets/desk.webp?v=211',unlock:0},
-{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=211',unlock:1},
-{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=211',unlock:2},
-{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=211',unlock:3},
-{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=211',unlock:5},
-{id:'core',name:'THE CORE',file:'assets/core.webp?v=211',unlock:8}];
+{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=220',unlock:0},
+{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=220',unlock:1},
+{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=220',unlock:2},
+{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=220',unlock:3},
+{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=220',unlock:4},
+{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=220',unlock:5},
+{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=220',unlock:6},
+{id:'core',name:'THE CORE',file:'assets/core.webp?v=220',unlock:8}];
 function logLine(s){let l=$('log');if(!l)return;l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
 window.addEventListener('error',e=>{try{let b=$('bootError');if(b&&!window.__sbBooted){b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e.message||e.error||'unknown').replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>'}logLine('[BOOT ERROR] '+(e.message||''))}catch(_){}});
 const SOUND_KEY='storyblocks-sound';
 function soundPrefs(){try{return JSON.parse(localStorage.getItem(SOUND_KEY))||{mood:-1,volume:.55}}catch(e){return{mood:-1,volume:.55}}}
 function saveSoundPrefs(p){try{localStorage.setItem(SOUND_KEY,JSON.stringify(p))}catch(e){}}
-function situationMood(){let st=openId?SB.getStory(openId):null;let path=st?SB.currentPath(st):[];if($('titleScreen')&&!$('titleScreen').hidden)return 3;if(busy)return 2;if(st&&choicePending(st,path))return 5;if(st&&path.length)return 0;return 4}
+function situationMood(){let st=openId?SB.getStory(openId):null;let path=st?SB.currentPath(st):[];if($('titleScreen')&&!$('titleScreen').hidden)return 3;if(busy)return 5;if(st&&choicePending(st,path))return 2;if(st&&path.length)return 0;return 4}
 function applySituationMood(){try{if(window.SourceMusic&&SourceMusic.on&&soundPrefs().mood<0)SourceMusic.setMood(situationMood())}catch(e){}}
 async function toggleMusic(){try{if(!window.SourceMusic)return false;let on=await SourceMusic.toggle();if(on){SourceMusic.volume(soundPrefs().volume);let m=soundPrefs().mood;SourceMusic.setMood(m<0?situationMood():m)}renderMusic();return on}catch(e){logLine('[SOUND] '+e.message);return false}}
-function renderMusic(){let on=!!(window.SourceMusic&&SourceMusic.on);let label=on?'MUSIC: ON':'MUSIC: OFF';for(let id of['menuMusic','hudMusic','musicToggle']){let el=$(id);if(el)el.textContent=label}let st=$('musicStatus');if(st)st.textContent=on?('Playing: '+SourceMusic.name+(soundPrefs().mood<0?' (auto — follows the story)':'')):'Analog synth, six moods — the PlantLab/Jero Terminal sound engine. Music starts on your first tap.'}
+function renderMusic(){let on=!!(window.SourceMusic&&SourceMusic.on);let label=on?'MUSIC: ON':'MUSIC: OFF';for(let id of['menuMusic','hudMusic','musicToggle']){let el=$(id);if(el)el.textContent=label}let st=$('musicStatus');if(st)st.textContent=on?('Playing: '+SourceMusic.name+(soundPrefs().mood<0?' (auto — follows the story)':'')):'Narrative Lab synth — six nocturnal noir moods (Noir Desk, Candle Circuit, Snow Signal…), following the story. Music starts on your first tap.'}
 function chime(){try{if(window.SourceMusic&&SourceMusic.on){SourceMusic.sample('Bell',76);setTimeout(()=>{try{SourceMusic.sample('Bell',83)}catch(e){}},140)}}catch(e){}}
 function showGame(target){$('titleScreen').hidden=true;$('gameWrap').hidden=false;applySituationMood();if(target){let el=$(target);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60)}}
 function showMenu(){renderMenu();$('gameWrap').hidden=true;$('titleScreen').hidden=false;applySituationMood();window.scrollTo(0,0)}
@@ -32,7 +34,7 @@ function currentScene(st,path){
   if(!st)return SCENES[0];
   if(choicePending(st,path))return SCENES[2];
   if(!path.length)return SCENES[1];
-  let rot=[SCENES[1],SCENES[3],SCENES[4],SCENES[5]];
+  let rot=[SCENES[1],SCENES[3],SCENES[4],SCENES[6],SCENES[5],SCENES[7]];
   let pick=rot[path.length%rot.length];
   return sealedCount()>=pick.unlock?pick:SCENES[1];
 }
@@ -80,7 +82,7 @@ function renderStory(){
   if(st.plot){let p=document.createElement('p');p.className='sub';p.textContent=st.plot;r.append(p)}
   if(!path.length){let p=document.createElement('p');p.className='sub';p.textContent='No chapters yet. Generate the opening, or write it yourself.';r.append(p)}
   path.forEach((b,i)=>{
-    let d=document.createElement('div');d.className='block';
+    let d=document.createElement('div');d.className='block';d.id='blk-'+b.id;
     let h=document.createElement('h3');h.textContent=(b.title||('Chapter '+(i+1))).toUpperCase();d.append(h);
     if(b.via){let v=document.createElement('div');v.className='chosenTag';v.textContent='> '+b.via;d.append(v)}
     let p=document.createElement('p');p.textContent=b.content;d.append(p);
@@ -166,7 +168,7 @@ function renderEngineStatus(){
   $('hudEngine').textContent=s.mode==='openrouter'?'ENGINE: OPENROUTER FREE ROUTER':ls.state==='ready'?('ENGINE: LOCAL QWEN '+ls.size.toUpperCase()+' READY'):ls.state==='unsupported'?'ENGINE: LOCAL QWEN NEEDS WEBGPU':ls.state==='error'?'ENGINE: LOCAL QWEN ERROR':'ENGINE: LOCAL QWEN LOADING '+Math.round((ls.progress||0)*100)+'%';
   let bad=ls.state==='error'||ls.state==='unsupported';
   $('localRetry').hidden=!bad;$('useFreeBtn').hidden=!bad;
-  renderBootModel();
+  renderBootModel();renderBoot();
 }
 function renderEngine(){
   let s=SB.settings();
@@ -177,8 +179,45 @@ function renderEngine(){
   if(s.mode==='openrouter'&&s.key)$('orStatus').textContent='Key saved in this browser only. Model locked to openrouter/free — free models only.';
   renderEngineStatus();
 }
-function onLocalStatus(){renderEngineStatus()}
-function render(){renderIdentity();renderList();renderStory();renderEngineStatus();renderMenu();applySituationMood()}
+function onLocalStatus(){renderEngineStatus();renderBoot()}
+
+function renderBranchMap(st){
+  let el=$('branchMap');if(!el)return;
+  if(!st||!st.blocks.length){el.innerHTML='<p class="sub">Open a mission and its branches will chart here — main path, side paths, and the sealed nodes still waiting.</p>';return}
+  let path=SB.currentPath(st);let onPath=new Set(path.map(b=>b.id));
+  let byParent={};st.blocks.forEach(b=>{(byParent[b.parent||'root']=byParent[b.parent||'root']||[]).push(b)});
+  el.replaceChildren();
+  function walk(parentId,depth){
+    for(let b of (byParent[parentId]||[])){
+      let row=document.createElement('div');row.className='bnode '+(onPath.has(b.id)?'main':'off');row.style.marginLeft=(depth*22)+'px';
+      let dot=document.createElement('span');dot.className='dot';row.append(dot);
+      let t=document.createElement('span');t.className='bt';t.textContent=(b.title||'Chapter');row.append(t);
+      if(b.via){let v=document.createElement('span');v.className='bv';v.textContent='> '+b.via;row.append(v)}
+      let sealed=(b.choices||[]).filter((c,ci)=>b.chosen!==ci).length;
+      if(sealed&&b.chosen!==null&&b.chosen!==undefined){let l=document.createElement('span');l.className='lock';l.textContent='🔒 '+sealed+' sealed';row.append(l)}
+      row.title='Jump to this chapter';
+      row.onclick=()=>{let a=$('blk-'+b.id);if(a)a.scrollIntoView({behavior:'smooth',block:'center'});else logLine('[MAP] that chapter is on a side branch — take its choice to walk it')};
+      el.append(row);
+      walk(b.id,depth+1);
+    }
+  }
+  walk('root',0);
+}
+const AMBIENT=['Mya: the candles are lit. The lab is warm.','Mya: snow on the glass, signal in the wire.','Mya: every block you seal, I keep.','Mya: take your time. Stories keep.','Mya: the cat has claimed the warm server again.'];
+let ambientIdx=0;
+setInterval(()=>{try{if(!openId&&window.SourceMusic){let m=$('missionLine');if(m&&!busy)m.textContent=AMBIENT[ambientIdx++%AMBIENT.length]}}catch(e){}},24000);
+function renderBoot(){
+  let ov=$('bootOverlay');if(!ov||ov.hidden)return;
+  let ls=SB.localStatus();let s=SB.settings();
+  let fill=$('bootBarFill');let log=$('bootLog');let btn=$('bootEnter');
+  if(s.mode==='openrouter'){fill.style.width='100%';log.textContent='engine: OpenRouter free router (your key, your browser).\nlab ready.';btn.textContent='ENTER THE LAB';return}
+  if(ls.state==='ready'){fill.style.width='100%';log.textContent='WebGPU: online\nlocal Qwen '+ls.size+': loaded on your hardware\nlab ready.';btn.textContent='ENTER THE LAB'}
+  else if(ls.state==='unsupported'){fill.style.width='100%';log.textContent='WebGPU: not available in this browser\nlocal Qwen cannot load here — the free router fallback is ready in Settings / Engine.\nyou can still enter and write.';btn.textContent='ENTER THE LAB'}
+  else if(ls.state==='error'){fill.style.width='100%';log.textContent='local Qwen hit an error loading.\nfallback: free router in Settings / Engine, or retry from the menu.\nyou can still enter and write.';btn.textContent='ENTER THE LAB'}
+  else{let p=Math.round((ls.progress||0)*100);fill.style.width=p+'%';log.textContent='WebGPU: '+(ls.webgpu?'online':'probing')+'\nlocal Qwen: loading '+p+'% — weights stay on your machine';btn.textContent='ENTER WHILE IT WARMS'}
+}
+
+function render(){renderIdentity();renderList();renderStory();renderBranchMap(openId?SB.getStory(openId):null);renderEngineStatus();renderMenu();applySituationMood()}
 function init(){
   try{initInner();window.__sbBooted=true}catch(e){let b=$('bootError');b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e&&e.message?e.message:e).replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>';throw e}
 }
@@ -222,6 +261,7 @@ function initInner(){
   $('menuHow').onclick=()=>{$('howModal').hidden=false};
   $('howClose').onclick=()=>{$('howModal').hidden=true};
   $('hudMenu').onclick=showMenu;
+  $('bootEnter').onclick=()=>{$('bootOverlay').hidden=true;logLine('[LAB] entered the Narrative Lab')};renderBoot();
   $('bootModel').onclick=()=>{let ls=SB.localStatus();if(SB.settings().mode==='local'&&(ls.state==='error'||ls.state==='unsupported'||ls.state==='idle')){SB.resetLocal();logLine('[LOCAL] retrying Qwen load…');SB.preloadLocal(onLocalStatus)}else showGame('genMode')};
   $('localSize').onchange=()=>{let s2=SB.settings();s2.localSize=$('localSize').value;SB.saveSettings(s2);SB.resetLocal();logLine('[LOCAL] model size set to '+s2.localSize+' — reloading…');SB.preloadLocal(onLocalStatus);renderEngineStatus()};
   $('localRetry').onclick=()=>{SB.resetLocal();logLine('[LOCAL] retrying Qwen load…');SB.preloadLocal(onLocalStatus);renderEngineStatus()};

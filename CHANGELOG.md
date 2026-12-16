@@ -1,4 +1,14 @@
 # Changelog
+## 2.2.0 — The Narrative Lab
+
+- Grafted the ChatGPT Narrative Lab handoff onto the CETI build: StoryBlocks now feels like PlantLab for stories.
+- New keyart throughout: the Narrative Lab desk (title screen + hero), the Branch Map study, and the Lab Node — Mya, candles, plants, cat, Toronto winter.
+- **Branch Map panel**: your story charted as nodes — main path lit, side branches marked, untaken choices shown as sealed nodes. Tap a node to jump to its chapter.
+- **Boot screen**: the lab warms up in front of you — WebGPU probe, truthful local-Qwen load progress, and an honest fallback note when WebGPU is unavailable. Enter any time; the model keeps loading behind the menu.
+- **Noir sound retune**: six new nocturnal moods — Noir Desk, Candle Circuit, Snow Signal, Midnight Marginalia, Warm Static, Last Streetcar — minor-9/dorian jazz-noir sets on the same analog engine, still following the story.
+- Mya ambient presence: quiet lab lines drift through the mission bar while you idle.
+- Scene archive grows to eight unlockable scenes.
+
 
 ## 2.1.1 — Phone Fix, Main Menu, Sound Engine (2026-12-15)
 

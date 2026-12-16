@@ -57,6 +57,10 @@ generator.
 - **Write it yourself** — hand-written chapters seal exactly like
   generated ones.
 
+## The Narrative Lab (v2.2)
+
+StoryBlocks is PlantLab for stories: a warm apartment lab in Toronto winter — candles, plants, the cat asleep on the warm server — with a cyan story engine humming under it all. The lab boots in front of you (WebGPU probe, truthful local-Qwen progress, honest fallback), your story charts itself on the **Branch Map** (main path lit, sealed nodes waiting), and the sound engine plays six nocturnal noir moods that follow the story. Keyart from the ChatGPT Narrative Lab handoff, grafted onto the CETI build.
+
 ## The unified design
 
 StoryBlocks runs on the same substrate as its sibling chambers,

@@ -3,13 +3,15 @@
    Six original moods/chord sets, live synthesis, chorus, ping-pong echo and dark hall reverb. */
 (() => {
 'use strict';
+/* Narrative Lab retune: darker nocturnal harmonies, jazz-inflected noir-electronica —
+   minor-9 and dorian chord sets, mellow pulse, warm pads, subtle lead sparkle. */
 const MOODS=[
-{name:'Deep Drift',chords:[[45,52,55,59,64],[41,48,52,57,60],[48,55,59,62,64],[40,47,52,55,59]],bpm:90,density:.5,bright:900,motif:'drift',sub:.5},
-{name:'Spiral',chords:[[45,52,57,64],[43,50,55,62],[41,48,53,60],[44,51,56,63]],bpm:112,density:.85,bright:1400,motif:'spiral',sub:.35},
-{name:'Pulse',chords:[[45,52,57,60],[45,52,57,60],[43,50,55,59],[41,48,53,57]],bpm:122,density:.7,bright:1800,motif:'pulse',sub:.8},
-{name:'Cathedral',chords:[[48,55,60,64],[45,52,57,60],[43,50,55,59],[48,55,60,64]],bpm:72,density:.3,bright:700,motif:'bell',sub:.3},
-{name:'Night Garden',chords:[[46,53,57,62],[44,51,56,60],[43,50,55,62],[45,52,57,64]],bpm:84,density:.55,bright:1000,motif:'drift',sub:.45},
-{name:'Signal',chords:[[45,52,59],[40,47,54],[43,50,57],[45,52,59]],bpm:96,density:.25,bright:1200,motif:'signal',sub:.25}];
+{name:'Noir Desk',chords:[[38,45,50,53,57],[34,41,46,50,53],[41,48,53,57,60],[37,44,49,52,56]],bpm:76,density:.35,bright:800,motif:'drift',sub:.5},
+{name:'Candle Circuit',chords:[[36,43,48,51,55],[32,39,44,48,51],[39,46,51,55,58],[43,50,55,58,62]],bpm:82,density:.4,bright:900,motif:'drift',sub:.45},
+{name:'Snow Signal',chords:[[45,52,57,60,64],[41,48,53,57,60],[48,55,60,64,67],[40,47,52,55,59]],bpm:70,density:.25,bright:1000,motif:'signal',sub:.3},
+{name:'Midnight Marginalia',chords:[[43,50,55,58,62],[39,46,51,55,58],[46,53,58,62,65],[38,45,50,53,57]],bpm:66,density:.3,bright:700,motif:'bell',sub:.35},
+{name:'Warm Static',chords:[[40,47,52,55,59],[36,43,48,52,55],[43,50,55,59,62],[47,54,59,62,66]],bpm:88,density:.45,bright:1100,motif:'drift',sub:.5},
+{name:'Last Streetcar',chords:[[38,45,50,53,57],[43,50,55,58,62],[46,53,58,62,65],[45,52,57,60,64]],bpm:94,density:.5,bright:1200,motif:'pulse',sub:.6}];
 let ctx,master,analyser,conv,echo,chIn,wet,fbL,fbR,dlyL,dlyR,chWet,scheduler,idx=0,auto=true,until=0,step=0,chordAt=0,noteAt=0,volume=.55,on=false;
 const mf=m=>440*2**((m-69)/12);
 function applyMood(){if(!ctx)return;let m=MOODS[idx];dlyL.delayTime.value=60/m.bpm*.75;dlyR.delayTime.value=60/m.bpm;}
