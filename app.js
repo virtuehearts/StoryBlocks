@@ -3,14 +3,14 @@
 const $=id=>document.getElementById(id);
 let openId=null,busy=false,myaCustom=false;
 const SCENES=[
-{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=220',unlock:0},
-{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=220',unlock:1},
-{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=220',unlock:2},
-{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=220',unlock:3},
-{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=220',unlock:4},
-{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=220',unlock:5},
-{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=220',unlock:6},
-{id:'core',name:'THE CORE',file:'assets/core.webp?v=220',unlock:8}];
+{id:'lab-desk',name:'THE NARRATIVE LAB',file:'assets/lab-desk.webp?v=221',unlock:0},
+{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp?v=221',unlock:1},
+{id:'gates',name:'THE GATES',file:'assets/gates.webp?v=221',unlock:2},
+{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp?v=221',unlock:3},
+{id:'lab-branch',name:'THE BRANCH MAP',file:'assets/lab-branch.webp?v=221',unlock:4},
+{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp?v=221',unlock:5},
+{id:'lab-node',name:'THE LAB NODE',file:'assets/lab-node.webp?v=221',unlock:6},
+{id:'core',name:'THE CORE',file:'assets/core.webp?v=221',unlock:8}];
 function logLine(s){let l=$('log');if(!l)return;l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
 window.addEventListener('error',e=>{try{let b=$('bootError');if(b&&!window.__sbBooted){b.hidden=false;b.innerHTML='StoryBlocks hit a boot error: '+String(e.message||e.error||'unknown').replace(/</g,'&lt;')+'<br><button onclick="location.href=location.pathname+\'?fresh=\'+Date.now()">RELOAD FRESH</button>'}logLine('[BOOT ERROR] '+(e.message||''))}catch(_){}});
 const SOUND_KEY='storyblocks-sound';
@@ -21,7 +21,28 @@ function applySituationMood(){try{if(window.SourceMusic&&SourceMusic.on&&soundPr
 async function toggleMusic(){try{if(!window.SourceMusic)return false;let on=await SourceMusic.toggle();if(on){SourceMusic.volume(soundPrefs().volume);let m=soundPrefs().mood;SourceMusic.setMood(m<0?situationMood():m)}renderMusic();return on}catch(e){logLine('[SOUND] '+e.message);return false}}
 function renderMusic(){let on=!!(window.SourceMusic&&SourceMusic.on);let label=on?'MUSIC: ON':'MUSIC: OFF';for(let id of['menuMusic','hudMusic','musicToggle']){let el=$(id);if(el)el.textContent=label}let st=$('musicStatus');if(st)st.textContent=on?('Playing: '+SourceMusic.name+(soundPrefs().mood<0?' (auto — follows the story)':'')):'Narrative Lab synth — six nocturnal noir moods (Noir Desk, Candle Circuit, Snow Signal…), following the story. Music starts on your first tap.'}
 function chime(){try{if(window.SourceMusic&&SourceMusic.on){SourceMusic.sample('Bell',76);setTimeout(()=>{try{SourceMusic.sample('Bell',83)}catch(e){}},140)}}catch(e){}}
-function showGame(target){$('titleScreen').hidden=true;$('gameWrap').hidden=false;applySituationMood();if(target){let el=$(target);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60)}}
+
+let curScreen='story';
+function showScreen(name){
+  curScreen=name;
+  for(let sc of document.querySelectorAll('.screen'))sc.classList.toggle('on',sc.id==='screen-'+name);
+  for(let b of document.querySelectorAll('#navTabs button'))b.classList.toggle('on',b.dataset.scr===name);
+  window.scrollTo(0,0);
+}
+function buildScreens(){
+  let bank=$('panelBank');if(!bank)return;
+  let move=(headText,target)=>{for(let p of bank.querySelectorAll('.panel')){let h=p.querySelector('.panelhead');if(h&&h.textContent.includes(headText)){$(target).append(p);return}}};
+  move('MYA — YOUR GUIDE','screen-story');
+  move('ENGINE','screen-engine');
+  move('SOUND ENGINE','screen-engine');
+  move('ARCHIVE','screen-archive');
+  move('NODE IDENTITY','screen-node');
+  move('CETI FAMILY','screen-node');
+  bank.remove();
+  for(let b of document.querySelectorAll('#navTabs button'))b.onclick=()=>showScreen(b.dataset.scr);
+}
+
+function showGame(target){$('titleScreen').hidden=true;$('gameWrap').hidden=false;applySituationMood();let map={'colList':'missions','gallery':'archive','genMode':'engine'};showScreen(map[target]||'story');if(target&&!map[target]){let el=$(target);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),60)}}
 function showMenu(){renderMenu();$('gameWrap').hidden=true;$('titleScreen').hidden=false;applySituationMood();window.scrollTo(0,0)}
 function renderMenu(){let all=SB.stories();let c=$('menuContinue');c.disabled=!all.length;c.textContent=all.length?('CONTINUE — '+all[0].title.toUpperCase().slice(0,28)):'CONTINUE';let v=SB.verifyChain();$('menuFooter').textContent='node '+(SB.ID?SB.ID.node_id.slice(0,12)+'…':'—')+' · regula_core: '+(v.ok?'OK':'FAIL')+' · block ledger: '+(v.ok?'OK':'FAIL')+' · height '+v.height;renderMusic()}
 function renderBootModel(){let b=$('bootModel');if(!b)return;let s=SB.settings();let ls=SB.localStatus();b.textContent=s.mode==='openrouter'?'ENGINE · OPENROUTER FREE ROUTER':ls.state==='ready'?('QWEN '+ls.size.toUpperCase()+' · WEBGPU ONLINE'):ls.state==='unsupported'?'QWEN OFFLINE · NEEDS WEBGPU':ls.state==='error'?'QWEN OFFLINE · TAP TO RETRY':'QWEN · LOADING '+Math.round((ls.progress||0)*100)+'%'}
@@ -51,7 +72,7 @@ function myaLineFor(st,path){
   return 'Chapter '+path.length+' is sealed and the chain holds. Ready when you are — next chapter, or verify what we have.';
 }
 function renderIdentity(){let id=SB.ID;if(!id){$('chainStatus').textContent='regula_core: unavailable';return}$('nodeId').textContent=id.node_id.slice(0,16)+'…';$('nodeFp').textContent=id.fingerprint;$('nodeBtc').textContent=RC.btcAddress(id);let v=SB.verifyChain();$('chainHeight').textContent=v.height+' (cp '+v.checkpoint+')';$('chainStatus').textContent='regula_core: '+(v.ok?'OK':'FAIL')+' · block ledger: '+(v.ok?'OK':'FAIL');$('nodeStatus').textContent='node '+id.node_id.slice(0,12)+'… · height '+v.height;$('hudHeight').textContent=v.height;$('hudBlocks').textContent=sealedCount()}
-function renderList(){let all=SB.stories();let el=$('storyList');el.replaceChildren();if(!all.length){el.innerHTML='<p class="sub">No save slots yet. The first chapter is the hardest — Mya can seed it.</p>';return}for(let st of all){let d=document.createElement('div');d.className='storyItem'+(st.id===openId?' active':'');d.innerHTML='<b></b><div class="sub"></div>';d.querySelector('b').textContent=st.title;d.querySelector('.sub').textContent=st.genre+' · '+st.blocks.length+' chapters sealed · '+new Date(st.updated).toLocaleDateString();d.onclick=()=>{openId=st.id;myaCustom=false;render()};el.append(d)}}
+function renderList(){let all=SB.stories();let el=$('storyList');el.replaceChildren();if(!all.length){el.innerHTML='<p class="sub">No save slots yet. The first chapter is the hardest — Mya can seed it.</p>';return}for(let st of all){let d=document.createElement('div');d.className='storyItem'+(st.id===openId?' active':'');d.innerHTML='<b></b><div class="sub"></div>';d.querySelector('b').textContent=st.title;d.querySelector('.sub').textContent=st.genre+' · '+st.blocks.length+' chapters sealed · '+new Date(st.updated).toLocaleDateString();d.onclick=()=>{openId=st.id;myaCustom=false;render();showScreen('story')};el.append(d)}}
 function renderScene(st,path){
   let sc=currentScene(st,path);
   let img=$('sceneArt');if(img.dataset.scene!==sc.id){img.src=sc.file;img.dataset.scene=sc.id;img.alt=sc.name}
@@ -196,7 +217,7 @@ function renderBranchMap(st){
       let sealed=(b.choices||[]).filter((c,ci)=>b.chosen!==ci).length;
       if(sealed&&b.chosen!==null&&b.chosen!==undefined){let l=document.createElement('span');l.className='lock';l.textContent='🔒 '+sealed+' sealed';row.append(l)}
       row.title='Jump to this chapter';
-      row.onclick=()=>{let a=$('blk-'+b.id);if(a)a.scrollIntoView({behavior:'smooth',block:'center'});else logLine('[MAP] that chapter is on a side branch — take its choice to walk it')};
+      row.onclick=()=>{showScreen('story');setTimeout(()=>{let a=$('blk-'+b.id);if(a)a.scrollIntoView({behavior:'smooth',block:'center'});else logLine('[MAP] that chapter is on a side branch — take its choice to walk it')},80)};
       el.append(row);
       walk(b.id,depth+1);
     }
@@ -230,7 +251,7 @@ function initInner(){
   $('orClear').onclick=()=>{$('orKey').value='';let s=SB.settings();s.key='';SB.saveSettings(s);$('orStatus').textContent='Key cleared from this browser.';logLine('[ENGINE] OpenRouter key cleared')};
   $('orCheck').onclick=async()=>{$('orCheck').disabled=true;$('orStatus').textContent='Checking key…';try{let r=await SB.checkOpenRouterKey();let parts=['Key works'+(r.label?' ('+r.label+')':'')];if(r.usage!==null)parts.push('usage $'+r.usage.toFixed(4));if(r.freeDaily&&typeof r.freeDaily==='object'){if(r.freeDaily.count!==undefined)parts.push('free requests today: '+r.freeDaily.count+(r.freeDaily.limit!==undefined?' / '+r.freeDaily.limit:''))}$('orStatus').textContent=parts.join(' · ')+'. Model stays locked to openrouter/free.';logLine('[ENGINE] OpenRouter key verified')}catch(e){$('orStatus').textContent=e.message;logLine('[ENGINE] '+e.message)}finally{$('orCheck').disabled=false}};
   $('seedBtn').onclick=seedIdea;
-  $('nsCreate').onclick=()=>{let st=SB.createStory({title:$('nsTitle').value,genre:$('nsGenre').value,style:$('nsStyle').value,plot:$('nsPlot').value,perspective:$('nsPersp').value,pages:parseInt($('nsPages').value)||1});openId=st.id;myaCustom=false;logLine('[MISSION] started · '+st.title+' · sealed');render();myaSays('Mission open: "'+st.title+'". Chapter 1 is yours — I can draft it, or you can write it yourself.')};
+  $('nsCreate').onclick=()=>{let st=SB.createStory({title:$('nsTitle').value,genre:$('nsGenre').value,style:$('nsStyle').value,plot:$('nsPlot').value,perspective:$('nsPersp').value,pages:parseInt($('nsPages').value)||1});openId=st.id;myaCustom=false;logLine('[MISSION] started · '+st.title+' · sealed');render();showScreen('story');myaSays('Mission open: "'+st.title+'". Chapter 1 is yours — I can draft it, or you can write it yourself.')};
   $('genBtn').onclick=generateNext;
   $('writeBtn').onclick=()=>{$('writeBox').hidden=!$('writeBox').hidden;$('wbContent').focus()};
   $('wbSave').onclick=()=>{let st=SB.getStory(openId);if(!st)return;let path=SB.currentPath(st);let last=path[path.length-1];let choices=[$('wbA').value.trim(),$('wbB').value.trim()].filter(Boolean);SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:$('wbTitle').value||('Chapter '+(path.length+1)),content:$('wbContent').value,choices});$('writeBox').hidden=true;$('wbTitle').value=$('wbContent').value=$('wbA').value=$('wbB').value='';logLine('[CHAPTER] written by hand · sealed');render()};
@@ -253,7 +274,7 @@ function initInner(){
   moodSel.onchange=()=>{let p=soundPrefs();p.mood=parseInt(moodSel.value);saveSoundPrefs(p);if(window.SourceMusic&&SourceMusic.on)SourceMusic.setMood(p.mood<0?situationMood():p.mood);renderMusic()};
   $('musicVol').oninput=()=>{let p=soundPrefs();p.volume=$('musicVol').value/100;saveSoundPrefs(p);if(window.SourceMusic)SourceMusic.volume(p.volume)};
   for(let id of['menuMusic','hudMusic','musicToggle']){let el=$(id);if(el)el.onclick=toggleMusic}
-  $('menuNew').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame();$('nsTitle').focus()};
+  $('menuNew').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame('colList');$('nsTitle').focus()};
   $('menuContinue').onclick=async()=>{let all=SB.stories();if(!all.length)return;if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();openId=all[0].id;myaCustom=false;showGame();render()};
   $('menuSlots').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame('colList')};
   $('menuArchive').onclick=async()=>{if(window.SourceMusic&&!SourceMusic.on)await toggleMusic();showGame('gallery')};
@@ -261,7 +282,7 @@ function initInner(){
   $('menuHow').onclick=()=>{$('howModal').hidden=false};
   $('howClose').onclick=()=>{$('howModal').hidden=true};
   $('hudMenu').onclick=showMenu;
-  $('bootEnter').onclick=()=>{$('bootOverlay').hidden=true;logLine('[LAB] entered the Narrative Lab')};renderBoot();
+  buildScreens();$('bootEnter').onclick=()=>{$('bootOverlay').hidden=true;logLine('[LAB] entered the Narrative Lab')};renderBoot();
   $('bootModel').onclick=()=>{let ls=SB.localStatus();if(SB.settings().mode==='local'&&(ls.state==='error'||ls.state==='unsupported'||ls.state==='idle')){SB.resetLocal();logLine('[LOCAL] retrying Qwen load…');SB.preloadLocal(onLocalStatus)}else showGame('genMode')};
   $('localSize').onchange=()=>{let s2=SB.settings();s2.localSize=$('localSize').value;SB.saveSettings(s2);SB.resetLocal();logLine('[LOCAL] model size set to '+s2.localSize+' — reloading…');SB.preloadLocal(onLocalStatus);renderEngineStatus()};
   $('localRetry').onclick=()=>{SB.resetLocal();logLine('[LOCAL] retrying Qwen load…');SB.preloadLocal(onLocalStatus);renderEngineStatus()};

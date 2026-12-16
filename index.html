@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050a0b"><meta name="description" content="StoryBlocks — the Narrative Lab: a branching-story game in the Jero Terminal world, on the CETI regula_core substrate. Local Qwen writes with you in your browser; every chapter sealed by your node identity. No accounts, no server."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060b0e'/%3E%3Ctext x='4' y='22' font-family='monospace' font-size='18' fill='%23a6efae'%3E%3E_%3C/text%3E%3C/svg%3E"><title>StoryBlocks — CETI Edition</title><style>
-*{box-sizing:border-box}html,body{margin:0;background:#050a0b;color:#d8e6d5;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;background:#050a0b;color:#d8e6d5;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
 body:after{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0,transparent 3px,#0002 4px);z-index:50}
 a{color:#a6efae}button{background:#0b1512;color:#a6efae;border:1px solid #2a4a3a;padding:8px 11px;cursor:pointer;font:inherit;font-size:12px}button:hover{background:#123024}button:disabled{opacity:.5;cursor:wait}button.primary{background:#a3e5b9;color:#07130b;font-weight:700;border-color:#a3e5b9}button.primary:hover{background:#c2f5cf}
 input,select,textarea{background:#08110d;color:#e6f5e2;border:1px solid #2a4a3a;padding:8px;font:inherit;width:100%}
-.hero{position:relative;background:url('assets/lab-desk.webp?v=220') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
-.titleScreen{min-height:100dvh;background:radial-gradient(60% 45% at 78% 62%,#ffb34726,transparent 70%),linear-gradient(90deg,#03080bf2 0%,#03080bb5 30%,#03080b18 75%),url('assets/lab-desk.webp?v=220') center/cover no-repeat;display:flex;flex-direction:column;padding:clamp(24px,7vw,90px);position:relative;justify-content:center}
+.hero{position:relative;background:url('assets/lab-desk.webp?v=221') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
+.titleScreen{min-height:100dvh;background:radial-gradient(60% 45% at 78% 62%,#ffb34726,transparent 70%),linear-gradient(90deg,#03080bf2 0%,#03080bb5 30%,#03080b18 75%),url('assets/lab-desk.webp?v=221') center/cover no-repeat;display:flex;flex-direction:column;padding:clamp(24px,7vw,90px);position:relative;justify-content:center}
 .titleScreen h1{font-size:clamp(34px,6vw,84px);font-weight:900;letter-spacing:-.02em;line-height:.94;text-shadow:0 0 35px #70d9bc66;color:#e8fff2;margin:18px 0 10px;max-width:680px}
 .titleScreen h2{color:#e8b97c;letter-spacing:.25em;font-size:clamp(13px,2.4vw,20px);margin:8px 0 22px;font-weight:400}
 .menu{width:min(340px,100%);display:grid;gap:7px}.menu button{padding:13px 16px;background:#091719dc;letter-spacing:.12em;text-align:left}.menu button.primary{background:#a3e5b9;color:#07130b;font-weight:700}.menu button:disabled{opacity:.45}
@@ -66,6 +66,18 @@ main>*{min-width:0}
 .bnode .lock{font-size:10.5px;color:#e8b97c}
 .blegend{font-size:10.5px;color:#91a5a2;margin-top:8px;line-height:1.7}
 .blegend b{color:#a6efae}
+
+main{display:block;max-width:880px;margin:0 auto;padding:14px}
+.screen{display:none}.screen.on{display:block;animation:scrIn .25s ease}
+@keyframes scrIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.navtabs{position:sticky;top:0;z-index:40;display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;background:#050a0bee;border-bottom:1px solid #1d3329;backdrop-filter:blur(6px)}
+.navtabs button{flex:1;min-width:86px;padding:12px 6px;letter-spacing:.1em;font-size:12px}
+.navtabs button.on{background:#a3e5b9;color:#07130b;font-weight:700;border-color:#a3e5b9}
+#reader .block p{font-size:15.5px;line-height:1.8}
+.choiceRow button{padding:14px 16px;font-size:14px;text-align:left;width:100%}
+.screen .panel{margin-bottom:14px}
+.scrTitle{font-size:12px;letter-spacing:3px;color:#e8b97c;margin:4px 2px 12px}
+@media(max-width:640px){.navtabs button{min-width:70px;padding:11px 4px;font-size:11px}main{padding:10px}}
 </style></head><body>
 <div id="bootOverlay">
 <div class="bootbox">
@@ -109,8 +121,16 @@ main>*{min-width:0}
 <button id="hudMenu">MAIN MENU</button>
 <button id="hudMusic">MUSIC OFF</button>
 </div>
+<div class="navtabs" id="navTabs">
+<button data-scr="story" class="on">STORY</button>
+<button data-scr="map">BRANCH MAP</button>
+<button data-scr="missions">MISSIONS</button>
+<button data-scr="archive">ARCHIVE</button>
+<button data-scr="engine">ENGINE</button>
+<button data-scr="node">NODE</button>
+</div>
 <main>
-<section id="colList">
+<section class="screen" id="screen-missions"><div class="scrTitle">// MISSIONS — SAVE SLOTS & NEW STORIES</div>
 <div class="panel"><div class="panelhead">SAVE SLOTS</div><div class="panelbody"><div id="storyList"></div></div></div>
 <div class="panel"><div class="panelhead">NEW MISSION</div><div class="panelbody">
 <label>TITLE</label><input id="nsTitle" maxlength="80" placeholder="The Last Ferry">
@@ -124,9 +144,9 @@ main>*{min-width:0}
 <p class="sub">Mya seeds ideas with the same engine that writes chapters — local Qwen by default.</p>
 </div></div>
 </section>
-<section id="colStory">
+<section class="screen on" id="screen-story"><div class="scrTitle">// THE STORY DESK</div>
 <div class="panel"><div class="panelhead" id="storyHead">NO MISSION OPEN</div>
-<img class="scene" id="sceneArt" src="assets/lab-desk.webp?v=220" alt="The writer's desk, rain over Toronto">
+<img class="scene" id="sceneArt" src="assets/lab-desk.webp?v=221" alt="The writer's desk, rain over Toronto">
 <div class="sceneBar"><span id="sceneName">THE WRITER'S DESK</span><span id="missionLine">MISSION: start a story, or load a save slot.</span></div>
 <div class="panelbody"><div class="meter"><span>STORY INTEGRITY</span><b id="integrityVal">0%</b></div><div class="track"><i id="integrityBar"></i></div></div>
 </div>
@@ -140,12 +160,12 @@ main>*{min-width:0}
 <input type="file" id="importFile" accept=".json" hidden>
 </div>
 </div></div>
-<div class="panel"><div class="panelhead">BRANCH MAP</div><img class="scene" src="assets/lab-branch.webp?v=220" alt="Mya studying the branch map" style="max-height:180px;object-fit:cover"><div class="panelbody"><div class="bmap" id="branchMap"><p class="sub">Open a mission and its branches will chart here — main path, side paths, and the sealed nodes still waiting.</p></div><div class="blegend"><b>●</b> main path · <span style="color:#e8b97c">○</span> side branch · 🔒 sealed node (an untaken choice). Tap a node to jump to its chapter.</div></div></div>
+</section><section class="screen" id="screen-map"><div class="scrTitle">// BRANCH MAP — EVERY PATH YOU SEALED</div><div class="panel"><div class="panelhead">BRANCH MAP</div><img class="scene" src="assets/lab-branch.webp?v=221" alt="Mya studying the branch map" style="max-height:180px;object-fit:cover"><div class="panelbody"><div class="bmap" id="branchMap"><p class="sub">Open a mission and its branches will chart here — main path, side paths, and the sealed nodes still waiting.</p></div><div class="blegend"><b>●</b> main path · <span style="color:#e8b97c">○</span> side branch · 🔒 sealed node (an untaken choice). Tap a node to jump to its chapter.</div></div></div>
 <div class="panel"><div class="panelhead">TERMINAL</div><div class="panelbody"><div id="log"></div></div></div>
 </section>
-<aside>
+<aside id="panelBank">
 <div class="panel"><div class="panelhead">MYA — YOUR GUIDE</div><div class="panelbody">
-<div class="myaRow"><img src="assets/mya.webp?v=220" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
+<div class="myaRow"><img src="assets/mya.webp?v=221" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
 <div id="assistList" style="margin-top:9px"></div>
 <p class="sub">Mya assists on the mission with the engine you picked — local Qwen by default. She weighs choices and seeds ideas; she never chooses for you.</p>
 </div></div>
@@ -186,6 +206,9 @@ main>*{min-width:0}
 </div></div>
 <div class="panel"><div class="panelhead">CETI FAMILY</div><div class="panelbody"><p class="sub">One identity, one ledger, every chamber:<br><a href="https://ceti.darknet.ca/plantlab/">CETI plantlab</a> · <a href="https://ceti.darknet.ca/jero-terminal/">Jero Terminal</a> · <a href="https://github.com/virtuehearts/ceti-homelab">ceti-homelab</a><br><br>Support Darknet.ca Labs — BTC: bc1pf694qwsg6xlm8c0wd6q2uec48fyv3ejd7h3e4vtpkgdmjjqs3mds68x0lz</p></div></div>
 </aside>
+<section class="screen" id="screen-archive"><div class="scrTitle">// ARCHIVE — SCENES OF THE JERO TERMINAL WORLD</div></section>
+<section class="screen" id="screen-engine"><div class="scrTitle">// ENGINE & SOUND — YOUR MODEL, YOUR MACHINE</div></section>
+<section class="screen" id="screen-node"><div class="scrTitle">// NODE IDENTITY — REGULA_CORE</div></section>
 </main>
 <footer>Self-hosted · No accounts · No server · Your stories and your key never leave this browser unless you export them<br>CETI FAMILY · <a href="https://ceti.darknet.ca/jero-terminal/">Jero Terminal</a> · <a href="https://ceti.darknet.ca/plantlab/">plantlab</a> · <a href="https://ceti.darknet.ca/ceti-node/">ceti-node</a> · <a href="https://labs.darknet.ca/">Labs</a> · <a href="https://reiki.darknet.ca/" style="color:#ffd479">Reiki</a></footer>
 </div>
@@ -198,5 +221,5 @@ main>*{min-width:0}
 <div class="row"><button class="primary" id="howClose">BACK TO THE TERMINAL</button></div>
 </div></div>
 <div id="bootError" hidden></div>
-<script src="identity.js?v=220"></script><script src="engine.js?v=220"></script><script src="music.js?v=220"></script><script src="app.js?v=220"></script>
+<script src="identity.js?v=221"></script><script src="engine.js?v=221"></script><script src="music.js?v=221"></script><script src="app.js?v=221"></script>
 </body></html>

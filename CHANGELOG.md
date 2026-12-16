@@ -1,4 +1,10 @@
 # Changelog
+## 2.2.1 — Pages, not a pile
+
+- **Paged navigation**: the lab is now one screen at a time — Story, Branch Map, Missions, Archive, Engine, Node — with a sticky tab bar. The main menu leads to pages; nothing shares a page with anything else.
+- **Glitch fixed**: the title screen's CSS was overriding its hidden state, so the menu and the game stacked on one long page. `[hidden]` now always wins.
+- Easier on the player: bigger choice buttons, larger story text, Mya's guide panel lives on the Story page where the decisions happen, and every flow lands you on the right page (start a mission → Story; tap a map node → its chapter).
+
 ## 2.2.0 — The Narrative Lab
 
 - Grafted the ChatGPT Narrative Lab handoff onto the CETI build: StoryBlocks now feels like PlantLab for stories.
