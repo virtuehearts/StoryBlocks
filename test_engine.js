@@ -18,9 +18,26 @@ assert.ok(run(`SB.verifyStory(SB.getStory('${st.id}')).ok`),'story verifies afte
 run(`let s=SB.getStory('${st.id}');s.blocks[0].content='forged';SB.putStory(s)`);
 assert.equal(run(`SB.verifyStory(SB.getStory('${st.id}')).ok`),false,'tampered content fails verify');
 run(`let s2=SB.getStory('${st.id}');s2.blocks[0].content='The ferry came twice a day.';SB.putStory(s2)`);
-// template generator
+// v2.1 generators: no template muse; settings migrate; OpenRouter locked to free router
+assert.equal(run(`typeof SB.templateChoices`),'undefined','template muse removed');
+run(`localStorage.setItem('storyblocks-settings',JSON.stringify({mode:'template',model:'some/paid-model',key:'sk-or-test'}))`);
+assert.equal(run(`SB.settings().mode`),'local','legacy template mode migrates to local');
+assert.equal(run(`SB.settings().model`),'openrouter/free','stored arbitrary model is never used');
+run(`SB.saveSettings({mode:'openrouter',model:'openai/gpt-5',key:'sk-or-test'})`);
+assert.equal(run(`SB.settings().model`),'openrouter/free','saveSettings locks the free router');
+// parseGen extracts exactly two choices
+let parsed=run(`SB.parseGen('The rain kept falling.\\n\\nCHOICE: Open the gate\\nCHOICE: Stay inside')`);
+assert.equal(parsed.content,'The rain kept falling.','parseGen strips choice lines');
+assert.equal(JSON.stringify(parsed.choices),JSON.stringify(['Open the gate','Stay inside']),'parseGen reads two choices');
+// local load without WebGPU fails honestly (Node has no navigator.gpu)
+let localErr=run(`SB.loadLocal().then(()=>null).catch(e=>e.message)`);
+localErr.then(m=>assert.ok(/WebGPU/.test(m),'local load reports missing WebGPU'));
+// OpenRouter generation always sends openrouter/free (mocked fetch)
+run(`SB.saveSettings({mode:'openrouter',key:'sk-or-test'})`);
+let sent=null;
+ctx.fetch=async(url,opts)=>{sent={url,body:JSON.parse(opts.body)};return{ok:true,json:async()=>({model:'qwen/qwen3:free',choices:[{message:{content:'Mara opened the log and the tide answered.\nCHOICE: Read the last page\nCHOICE: Burn the log'}}]})}};
 let gen=run(`SB.generate(SB.getStory('${st.id}'))`);
-gen.then(g=>{assert.ok(g.content.length>50&&g.choices.length===2,'template generates block + 2 choices')});
+gen.then(g=>{assert.equal(sent.body.model,'openrouter/free','OpenRouter request locked to free router');assert.equal(g.servedModel,'qwen/qwen3:free','served model reported');assert.ok(g.content.length>20&&g.choices.length===2,'free-router generation returns block + 2 choices')});
 // export/import bundle round-trip + foreign author
 let bundle=run(`JSON.stringify(SB.exportBundle(SB.getStory('${st.id}')))`);
 let imp=run(`SB.importBundle(JSON.parse(${JSON.stringify(bundle)}))`);
@@ -37,4 +54,4 @@ let v=run(`SB.verifyStory(SB.getStory('${st.id}'))`);
 assert.ok(v.ok&&v.anchored>0,'pruned seals checkpoint-anchored, story verifies');
 // identity.dat compatibility with jero-terminal format
 assert.equal(run("RC.btcAddress(RC.identityFromDict({secret:'0000000000000000000000000000000000000000000000000000000000000001'}))"),'1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH','same identity derivation as siblings');
-setTimeout(()=>console.log('PASS: identity, genesis, sealing, choice path, tamper rejection, template generation, bundle round-trip, checkpoint pruning'),50);
+setTimeout(()=>console.log('PASS: identity, genesis, sealing, choice path, tamper rejection, generator settings + free-router lock, bundle round-trip, checkpoint pruning'),150);

@@ -1,39 +1,198 @@
-/* StoryBlocks UI — CETI edition */
+/* StoryBlocks UI — CETI edition, Jero Terminal world game */
 'use strict';
 const $=id=>document.getElementById(id);
-let openId=null;
+let openId=null,busy=false,myaCustom=false;
+const SCENES=[
+{id:'desk',name:"THE WRITER'S DESK",file:'assets/desk.webp',unlock:0},
+{id:'mya-terminal',name:'MYA AT THE TERMINAL',file:'assets/mya-terminal.webp',unlock:1},
+{id:'gates',name:'THE GATES',file:'assets/gates.webp',unlock:2},
+{id:'workshop',name:'THE WORKSHOP',file:'assets/workshop.webp',unlock:3},
+{id:'archive-hall',name:'THE ARCHIVE HALL',file:'assets/archive-hall.webp',unlock:5},
+{id:'core',name:'THE CORE',file:'assets/core.webp',unlock:8}];
 function logLine(s){let l=$('log');l.textContent+=(l.textContent?'\n':'')+s;l.scrollTop=l.scrollHeight}
+function myaSays(s){$('myaSays').textContent=s}
+function myaCustomSays(s){myaCustom=true;myaSays(s)}
 function dl(name,text){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function renderIdentity(){let id=SB.ID;if(!id){$('chainStatus').textContent='regula_core: unavailable';return}$('nodeId').textContent=id.node_id.slice(0,16)+'…';$('nodeFp').textContent=id.fingerprint;$('nodeBtc').textContent=RC.btcAddress(id);let v=SB.verifyChain();$('chainHeight').textContent=v.height+' (cp '+v.checkpoint+')';$('chainStatus').textContent='regula_core: '+(v.ok?'OK':'FAIL')+' · block ledger: '+(v.ok?'OK':'FAIL');$('nodeStatus').textContent='node '+id.node_id.slice(0,12)+'… · height '+v.height}
-function renderList(){let all=SB.stories();let el=$('storyList');el.replaceChildren();if(!all.length){el.innerHTML='<p class="sub">No stories yet. The first block is the hardest; Mya can draft it.</p>';return}for(let st of all){let d=document.createElement('div');d.className='storyItem'+(st.id===openId?' active':'');d.innerHTML='<b></b><div class="sub"></div>';d.querySelector('b').textContent=st.title;d.querySelector('.sub').textContent=st.genre+' · '+st.blocks.length+' blocks · '+new Date(st.updated).toLocaleDateString();d.onclick=()=>{openId=st.id;render()};el.append(d)}}
-function renderStory(){let st=openId?SB.getStory(openId):null;$('actions').hidden=!st;if(!st){$('storyHead').textContent='NO STORY OPEN';return}$('storyHead').textContent=st.title.toUpperCase()+' · '+st.genre.toUpperCase();let path=SB.currentPath(st);let r=$('reader');r.replaceChildren();if(st.plot){let p=document.createElement('p');p.className='sub';p.textContent=st.plot;r.append(p)}if(!path.length){let p=document.createElement('p');p.className='sub';p.textContent='No blocks yet. Generate the opening, or write it yourself.';r.append(p)}path.forEach((b,i)=>{let d=document.createElement('div');d.className='block';let h=document.createElement('h3');h.textContent=b.title||('Block '+(i+1));d.append(h);if(b.via){let v=document.createElement('div');v.className='chosenTag';v.textContent='> '+b.via;d.append(v)}let p=document.createElement('p');p.textContent=b.content;d.append(p);let s=document.createElement('div');s.className='sealTag';s.textContent='sealed '+(b.seal?b.seal.slice(0,12)+'…':'—')+' · content '+b.hash.slice(0,12)+'…';d.append(s);if(b.choices&&b.choices.length){let row=document.createElement('div');row.className='choiceRow';b.choices.forEach((c,ci)=>{let btn=document.createElement('button');btn.textContent=(b.chosen===ci?'✓ ':'')+c;btn.disabled=b.chosen!==null&&b.chosen!==undefined&&b.chosen!==ci;btn.onclick=async()=>{SB.choose(st,b.id,ci);logLine('[CHOICE] '+c);render();await generateNext()};row.append(btn)});d.append(row)}r.append(d)});renderAssist(st,path)}
-function assistOptions(st,path){let opts=[];if(!path.length){opts.push({id:'gen',label:'Draft the opening block'});opts.push({id:'write',label:'Write the opening yourself'});return opts}let last=path[path.length-1];if(last.choices&&last.choices.length&&(last.chosen===null||last.chosen===undefined)){opts.push({id:'hint',label:'Ask Mya which choice carries weight'});return opts}opts.push({id:'gen',label:'Generate the next block'});opts.push({id:'verify',label:'Verify this story’s seals'});opts.push({id:'export',label:'Export with proof bundle'});return opts}
-function renderAssist(st,path){let el=$('assistList');el.replaceChildren();for(let o of assistOptions(st,path)){let b=document.createElement('button');b.textContent='MYA: '+o.label;b.style.cssText='width:100%;text-align:left;margin:2px 0';b.onclick=()=>doAssist(o.id,st,path);el.append(b)}}
-async function doAssist(id,st,path){if(id==='gen')return generateNext();if(id==='write'){$('writeBox').hidden=false;$('wbContent').focus();return}if(id==='verify')return verifyCurrent();if(id==='export')return exportBundle();if(id==='hint'){let last=path[path.length-1];logLine('[MYA] Both doors are real. "'+last.choices[0]+'" keeps the promise of the last block; "'+(last.choices[1]||'')+'" breaks it on purpose. Choose the break only if the story has earned it.');return}}
-async function generateNext(){let st=SB.getStory(openId);if(!st)return;$('genBtn').disabled=true;try{let out=await SB.generate(st,s=>{$('genStatus').textContent=s});let path=SB.currentPath(st);let last=path[path.length-1];let parent=last?last.id:null;let via=last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'';SB.addBlock(st,{parent,via,title:out.title,content:out.content,choices:out.choices});logLine('[BLOCK] sealed · '+out.title+' · '+out.content.split(/\s+/).length+' words');$('genStatus').textContent='Block sealed at height '+SB.verifyChain().height+'.'}catch(e){logLine('[GEN] '+e.message);$('genStatus').textContent=e.message}finally{$('genBtn').disabled=false;render()}}
-function verifyCurrent(){let st=SB.getStory(openId);if(!st)return;let v=SB.verifyStory(st);logLine(v.ok?'[VERIFY] regula_core: OK · block ledger: OK · '+v.checked+' seals checked, '+v.anchored+' checkpoint-anchored · height '+v.chain.height:'[VERIFY] FAIL · '+v.reason);renderIdentity()}
+function sealedCount(){let st=openId?SB.getStory(openId):null;return st?st.blocks.length:0}
+function choicePending(st,path){let last=path[path.length-1];return !!(last&&last.choices&&last.choices.length&&(last.chosen===null||last.chosen===undefined))}
+function currentScene(st,path){
+  if(!st)return SCENES[0];
+  if(choicePending(st,path))return SCENES[2];
+  if(!path.length)return SCENES[1];
+  let rot=[SCENES[1],SCENES[3],SCENES[4],SCENES[5]];
+  let pick=rot[path.length%rot.length];
+  return sealedCount()>=pick.unlock?pick:SCENES[1];
+}
+function missionFor(st,path){
+  if(!st)return 'MISSION: start a story, or load a save slot.';
+  if(choicePending(st,path))return 'MISSION: two gates stand open. Choose — the choice seals.';
+  if(!path.length)return 'MISSION: Chapter 1 — draft the opening, or write it yourself.';
+  return 'MISSION: Chapter '+(path.length+1)+' — generate or write the next block, then seal it.';
+}
+function myaLineFor(st,path){
+  if(!st)return "Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.";
+  if(choicePending(st,path))return 'Both gates are real, and both cost something. Want me to weigh them before you seal the choice?';
+  if(!path.length)return 'A blank chapter is just a door that has not been drawn yet. Say the word and the local engine drafts the opening.';
+  return 'Chapter '+path.length+' is sealed and the chain holds. Ready when you are — next chapter, or verify what we have.';
+}
+function renderIdentity(){let id=SB.ID;if(!id){$('chainStatus').textContent='regula_core: unavailable';return}$('nodeId').textContent=id.node_id.slice(0,16)+'…';$('nodeFp').textContent=id.fingerprint;$('nodeBtc').textContent=RC.btcAddress(id);let v=SB.verifyChain();$('chainHeight').textContent=v.height+' (cp '+v.checkpoint+')';$('chainStatus').textContent='regula_core: '+(v.ok?'OK':'FAIL')+' · block ledger: '+(v.ok?'OK':'FAIL');$('nodeStatus').textContent='node '+id.node_id.slice(0,12)+'… · height '+v.height;$('hudHeight').textContent=v.height;$('hudBlocks').textContent=sealedCount()}
+function renderList(){let all=SB.stories();let el=$('storyList');el.replaceChildren();if(!all.length){el.innerHTML='<p class="sub">No save slots yet. The first chapter is the hardest — Mya can seed it.</p>';return}for(let st of all){let d=document.createElement('div');d.className='storyItem'+(st.id===openId?' active':'');d.innerHTML='<b></b><div class="sub"></div>';d.querySelector('b').textContent=st.title;d.querySelector('.sub').textContent=st.genre+' · '+st.blocks.length+' chapters sealed · '+new Date(st.updated).toLocaleDateString();d.onclick=()=>{openId=st.id;myaCustom=false;render()};el.append(d)}}
+function renderScene(st,path){
+  let sc=currentScene(st,path);
+  let img=$('sceneArt');if(img.dataset.scene!==sc.id){img.src=sc.file;img.dataset.scene=sc.id;img.alt=sc.name}
+  $('sceneName').textContent=sc.name;
+  $('missionLine').textContent=missionFor(st,path);
+  $('hudChapter').textContent=st?String(path.length+ (choicePending(st,path)?0:1)).padStart(2,'0'):'—';
+  let pct=st?Math.min(100,sealedCount()*9+(sealedCount()?9:0)):0;
+  $('integrityVal').textContent=pct+'%';$('integrityBar').style.width=pct+'%';
+}
+function renderGallery(){
+  let n=sealedCount();let el=$('gallery');el.replaceChildren();let unlocked=0;
+  for(let sc of SCENES){
+    let open=n>=sc.unlock;if(open)unlocked++;
+    let d=document.createElement('div');d.className='tile'+(open?'':' locked');
+    if(open){let im=document.createElement('img');im.src=sc.file;im.alt=sc.name;im.loading='lazy';d.append(im);d.style.cursor='pointer';d.onclick=()=>{let a=$('sceneArt');a.src=sc.file;a.dataset.scene=sc.id;$('sceneName').textContent=sc.name;logLine('[ARCHIVE] viewing '+sc.name)}}
+    else{let ph=document.createElement('div');ph.style.cssText='height:74px;display:grid;place-items:center;color:#5f8a6d;font-size:20px;background:#08110d';ph.textContent='▧';d.append(ph)}
+    let c=document.createElement('div');c.className='cap';c.textContent=open?sc.name:'▧ SEAL '+sc.unlock+' CHAPTER'+(sc.unlock===1?'':'S');d.append(c);el.append(d);
+  }
+  $('archiveCount').textContent=unlocked+' / '+SCENES.length;
+}
+function renderStory(){
+  let st=openId?SB.getStory(openId):null;$('actions').hidden=!st;
+  let path=st?SB.currentPath(st):[];
+  renderScene(st,path);renderGallery();
+  if(!st){$('storyHead').textContent='NO MISSION OPEN';renderAssist(null,[]);return}
+  $('storyHead').textContent=st.title.toUpperCase()+' · '+st.genre.toUpperCase();
+  let r=$('reader');r.replaceChildren();
+  if(st.plot){let p=document.createElement('p');p.className='sub';p.textContent=st.plot;r.append(p)}
+  if(!path.length){let p=document.createElement('p');p.className='sub';p.textContent='No chapters yet. Generate the opening, or write it yourself.';r.append(p)}
+  path.forEach((b,i)=>{
+    let d=document.createElement('div');d.className='block';
+    let h=document.createElement('h3');h.textContent=(b.title||('Chapter '+(i+1))).toUpperCase();d.append(h);
+    if(b.via){let v=document.createElement('div');v.className='chosenTag';v.textContent='> '+b.via;d.append(v)}
+    let p=document.createElement('p');p.textContent=b.content;d.append(p);
+    let s=document.createElement('div');s.className='sealTag';s.textContent='sealed '+(b.seal?b.seal.slice(0,12)+'…':'—')+' · content '+b.hash.slice(0,12)+'…';d.append(s);
+    if(b.choices&&b.choices.length){
+      let row=document.createElement('div');row.className='choiceRow';
+      b.choices.forEach((c,ci)=>{
+        let btn=document.createElement('button');btn.textContent=(b.chosen===ci?'✓ ':'▸ ')+c;
+        btn.disabled=busy||(b.chosen!==null&&b.chosen!==undefined&&b.chosen!==ci);
+        btn.onclick=async()=>{myaCustom=false;SB.choose(st,b.id,ci);logLine('[CHOICE] '+c);render();await generateNext()};
+        row.append(btn);
+      });
+      d.append(row);
+    }
+    r.append(d);
+  });
+  renderAssist(st,path);
+}
+function assistOptions(st,path){
+  let opts=[];
+  if(!st){opts.push({id:'seed',label:'Seed a story idea for me'});return opts}
+  if(!path.length){opts.push({id:'gen',label:'Draft the opening chapter'});opts.push({id:'write',label:'Write the opening myself'});return opts}
+  if(choicePending(st,path)){opts.push({id:'hint',label:'Weigh these two gates for me'});return opts}
+  opts.push({id:'gen',label:'Generate the next chapter'});
+  opts.push({id:'verify',label:'Verify this story’s seals'});
+  opts.push({id:'export',label:'Export with proof bundle'});
+  return opts;
+}
+function renderAssist(st,path){
+  let el=$('assistList');el.replaceChildren();
+  for(let o of assistOptions(st,path)){let b=document.createElement('button');b.textContent='MYA: '+o.label;b.disabled=busy;b.onclick=()=>doAssist(o.id);el.append(b)}
+  if(!busy&&!myaCustom)myaSays(myaLineFor(st,path));
+}
+async function doAssist(id){
+  if(id==='gen')return generateNext();
+  if(id==='write'){$('writeBox').hidden=false;$('wbContent').focus();return}
+  if(id==='verify')return verifyCurrent();
+  if(id==='export')return exportBundle();
+  if(id==='seed')return seedIdea();
+  if(id==='hint'){
+    let st=SB.getStory(openId);if(!st)return;
+    busy=true;renderAssist(st,SB.currentPath(st));myaSays('Give me a moment with the terminal…');
+    try{let r=await SB.assistHint(st,s=>{$('genStatus').textContent=s});myaCustomSays(r.text);logLine('[MYA] weighed the gates · served by '+r.servedModel)}
+    catch(e){myaCustomSays('That door did not open: '+e.message);logLine('[MYA] '+e.message)}
+    finally{busy=false;render()}
+  }
+}
+async function seedIdea(){
+  busy=true;$('seedBtn').disabled=true;myaSays('One seed, coming up. Let me think at the terminal…');
+  try{
+    let seed=await SB.storySeed($('nsGenre').value,s=>{$('genStatus').textContent=s});
+    if(seed.title)$('nsTitle').value=seed.title;
+    if(seed.style)$('nsStyle').value=seed.style;
+    if(seed.plot)$('nsPlot').value=seed.plot;
+    myaCustomSays('Seeded: "'+(seed.title||'Untitled')+'". Change anything you like, then START MISSION.');
+    logLine('[MYA] story seeded · served by '+seed.servedModel);
+  }catch(e){myaCustomSays('No seed that time: '+e.message);logLine('[MYA] '+e.message)}
+  finally{busy=false;$('seedBtn').disabled=false;renderAssist(openId?SB.getStory(openId):null,openId?SB.currentPath(SB.getStory(openId)):[])}
+}
+async function generateNext(){
+  let st=SB.getStory(openId);if(!st||busy)return;
+  busy=true;myaCustom=false;$('genBtn').disabled=true;renderStory();
+  try{
+    let out=await SB.generate(st,s=>{$('genStatus').textContent=s;renderEngineStatus()});
+    let path=SB.currentPath(st);let last=path[path.length-1];
+    SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:out.title,content:out.content,choices:out.choices});
+    logLine('[CHAPTER] sealed · '+out.title+' · '+out.content.split(/\s+/).length+' words · served by '+out.servedModel);
+    $('genStatus').textContent='Chapter sealed at height '+SB.verifyChain().height+'.';
+    $('servedBy').textContent='Last chapter served by '+out.servedModel+(out.via==='local'?' (local, on this machine)':' (OpenRouter free router)');
+    busy=false;render();
+    myaCustomSays('Sealed. '+out.title+' is on the chain — now the gates. Choose well; the choice seals too.');
+  }catch(e){
+    logLine('[GEN] '+e.message);$('genStatus').textContent=e.message;
+    busy=false;render();myaCustomSays('That door did not open: '+e.message);
+  }finally{$('genBtn').disabled=false}
+}
+function verifyCurrent(){let st=SB.getStory(openId);if(!st)return;let v=SB.verifyStory(st);logLine(v.ok?'[VERIFY] regula_core: OK · block ledger: OK · '+v.checked+' seals checked, '+v.anchored+' checkpoint-anchored · height '+v.chain.height:'[VERIFY] FAIL · '+v.reason);myaCustomSays(v.ok?'Verified. Every seal replays clean — regula_core: OK, block ledger: OK.':'Verification failed: '+v.reason);renderIdentity()}
 function exportBundle(){let st=SB.getStory(openId);if(!st)return;dl(st.title.replace(/[^\w-]+/g,'-')+'-bundle.json',JSON.stringify(SB.exportBundle(st),null,2));logLine('[EXPORT] bundle written — story + signed chain + node identity')}
-function render(){renderIdentity();renderList();renderStory()}
-function init(){SB.loadIdentity();SB.loadChain();SB.ensureGenesis();let g=$('nsGenre');for(let x of SB.GENRES){let o=document.createElement('option');o.value=x;o.textContent=x;g.append(o)}let s=SB.settings();$('genMode').value=s.mode;$('orKey').value=s.key||'';$('orModel').value=s.model;$('orBox').hidden=s.mode!=='openrouter';
-$('genMode').onchange=()=>{let s=SB.settings();s.mode=$('genMode').value;SB.saveSettings(s);$('orBox').hidden=s.mode!=='openrouter';$('genStatus').textContent=s.mode==='template'?'Template muse ready — no network, no key.':s.mode==='webllm'?'Local Qwen loads on first generate (WebGPU).':'OpenRouter: your key stays in this browser.'};
-$('orKey').onchange=()=>{let s=SB.settings();s.key=$('orKey').value.trim();SB.saveSettings(s)};
-$('orModel').onchange=()=>{let s=SB.settings();s.model=$('orModel').value.trim();SB.saveSettings(s)};
-$('nsCreate').onclick=()=>{let st=SB.createStory({title:$('nsTitle').value,genre:$('nsGenre').value,style:$('nsStyle').value,plot:$('nsPlot').value,perspective:$('nsPersp').value,pages:parseInt($('nsPages').value)||1});openId=st.id;logLine('[STORY] created · '+st.title+' · sealed');render()};
-$('genBtn').onclick=generateNext;
-$('writeBtn').onclick=()=>{$('writeBox').hidden=!$('writeBox').hidden;$('wbContent').focus()};
-$('wbSave').onclick=()=>{let st=SB.getStory(openId);if(!st)return;let path=SB.currentPath(st);let last=path[path.length-1];let choices=[$('wbA').value.trim(),$('wbB').value.trim()].filter(Boolean);SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:$('wbTitle').value||('Block '+(path.length+1)),content:$('wbContent').value,choices});$('writeBox').hidden=true;$('wbTitle').value=$('wbContent').value=$('wbA').value=$('wbB').value='';logLine('[BLOCK] written by hand · sealed');render()};
-$('verifyBtn').onclick=verifyCurrent;
-$('exportText').onclick=()=>{let st=SB.getStory(openId);if(st){dl(st.title.replace(/[^\w-]+/g,'-')+'.txt',SB.exportText(st));logLine('[EXPORT] text written (chosen path)')}};
-$('exportBundle').onclick=exportBundle;
-$('deleteBtn').onclick=()=>{if(openId&&confirm('Delete this story? Its seals remain on the chain as a deletion record.')){SB.deleteStory(openId);openId=null;logLine('[STORY] deleted · deletion sealed');render()}};
-$('importBtn').onclick=()=>$('importFile').click();
-$('importFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{let r=SB.importBundle(JSON.parse(t));openId=r.story.id;logLine('[IMPORT] verified · author '+(r.author?r.author.node_id:'unknown')+' · '+r.foreign+' foreign blocks');render()}catch(err){logLine('[IMPORT] rejected · '+err.message)}})};
-$('saveIdentity').onclick=()=>{if(SB.ID){dl('identity.dat',JSON.stringify(RC.identityDict(SB.ID),null,2));logLine('[NODE] identity.dat saved — whoever holds it IS this node')}};
-$('loadIdentity').onclick=()=>$('identityFile').click();
-$('identityFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{SB.setID(RC.identityFromDict(JSON.parse(t)));logLine('[NODE] loaded '+SB.ID.node_id+' · '+SB.ID.fingerprint);render()}catch(err){logLine('[NODE] identity.dat rejected · '+err.message)}})};
-$('exportChain').onclick=()=>{dl('storyblocks-chain.json',JSON.stringify({checkpoint:SB.CHAIN.base,blocks:SB.CHAIN.blocks},null,2));logLine('[CHAIN] exported · height '+SB.verifyChain().height)};
-$('importChain').onclick=()=>$('chainFile').click();
-$('chainFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{let p=JSON.parse(t);let cp=p.checkpoint||p.base||{height:0,hash:RC.GENESIS_PREV};let blocks=p.blocks||p;let v=RC.verifyChain(blocks,SB.ID,cp.hash);if(!v.ok)throw new Error('invalid at block '+v.failed_at+': '+v.reason);localStorage.setItem('storyblocks-chain',JSON.stringify({base:cp,blocks}));SB.loadChain();logLine('[CHAIN] imported · regula_core: OK');render()}catch(err){logLine('[CHAIN] import failed · '+err.message)}})};
-logLine('[BOOT] StoryBlocks CETI edition · node '+(SB.ID?SB.ID.node_id:'unavailable'));logLine('[CHAIN] regula_core height '+SB.verifyChain().height+' · '+(SB.verifyChain().ok?'OK':'FAIL'));
-render()}
+function renderEngineStatus(){
+  let s=SB.settings();let ls=SB.localStatus();
+  $('localBar').style.width=Math.round((ls.progress||0)*100)+'%';
+  $('localStatus').textContent=ls.state==='ready'?'Local Qwen ready — running on this machine.':ls.state==='unsupported'?'WebGPU is not available in this browser. Local Qwen needs WebGPU — or paste an OpenRouter key for the free router.':ls.state==='error'?ls.message:(ls.message||'Loading local Qwen…');
+  $('hudEngine').textContent=s.mode==='openrouter'?'ENGINE: OPENROUTER FREE ROUTER':ls.state==='ready'?'ENGINE: LOCAL QWEN READY':ls.state==='unsupported'?'ENGINE: LOCAL QWEN NEEDS WEBGPU':ls.state==='error'?'ENGINE: LOCAL QWEN ERROR':'ENGINE: LOCAL QWEN LOADING '+Math.round((ls.progress||0)*100)+'%';
+}
+function renderEngine(){
+  let s=SB.settings();
+  $('genMode').value=s.mode;
+  $('localBox').hidden=s.mode!=='local';
+  $('orBox').hidden=s.mode!=='openrouter';
+  $('orKey').value=s.key||'';
+  if(s.mode==='openrouter'&&s.key)$('orStatus').textContent='Key saved in this browser only. Model locked to openrouter/free — free models only.';
+  renderEngineStatus();
+}
+function onLocalStatus(){renderEngineStatus()}
+function render(){renderIdentity();renderList();renderStory();renderEngineStatus()}
+function init(){
+  SB.loadIdentity();SB.loadChain();SB.ensureGenesis();
+  let g=$('nsGenre');for(let x of SB.GENRES){let o=document.createElement('option');o.value=x;o.textContent=x;g.append(o)}
+  renderEngine();
+  $('genMode').onchange=()=>{let s=SB.settings();s.mode=$('genMode').value;SB.saveSettings(s);renderEngine();if(s.mode==='local'){logLine('[LOCAL] loading Qwen2.5-3B in this browser…');SB.preloadLocal(onLocalStatus)}else{$('genStatus').textContent='OpenRouter free router selected — paste your key to write.'}};
+  $('orKey').onchange=()=>{let s=SB.settings();s.key=$('orKey').value.trim();SB.saveSettings(s);$('orStatus').textContent=s.key?'Key saved in this browser only. Model locked to openrouter/free — free models only.':'No key saved yet.';logLine('[ENGINE] OpenRouter key '+(s.key?'saved (browser-local)':'cleared'))};
+  $('orClear').onclick=()=>{$('orKey').value='';let s=SB.settings();s.key='';SB.saveSettings(s);$('orStatus').textContent='Key cleared from this browser.';logLine('[ENGINE] OpenRouter key cleared')};
+  $('orCheck').onclick=async()=>{$('orCheck').disabled=true;$('orStatus').textContent='Checking key…';try{let r=await SB.checkOpenRouterKey();let parts=['Key works'+(r.label?' ('+r.label+')':'')];if(r.usage!==null)parts.push('usage $'+r.usage.toFixed(4));if(r.freeDaily&&typeof r.freeDaily==='object'){if(r.freeDaily.count!==undefined)parts.push('free requests today: '+r.freeDaily.count+(r.freeDaily.limit!==undefined?' / '+r.freeDaily.limit:''))}$('orStatus').textContent=parts.join(' · ')+'. Model stays locked to openrouter/free.';logLine('[ENGINE] OpenRouter key verified')}catch(e){$('orStatus').textContent=e.message;logLine('[ENGINE] '+e.message)}finally{$('orCheck').disabled=false}};
+  $('seedBtn').onclick=seedIdea;
+  $('nsCreate').onclick=()=>{let st=SB.createStory({title:$('nsTitle').value,genre:$('nsGenre').value,style:$('nsStyle').value,plot:$('nsPlot').value,perspective:$('nsPersp').value,pages:parseInt($('nsPages').value)||1});openId=st.id;myaCustom=false;logLine('[MISSION] started · '+st.title+' · sealed');render();myaSays('Mission open: "'+st.title+'". Chapter 1 is yours — I can draft it, or you can write it yourself.')};
+  $('genBtn').onclick=generateNext;
+  $('writeBtn').onclick=()=>{$('writeBox').hidden=!$('writeBox').hidden;$('wbContent').focus()};
+  $('wbSave').onclick=()=>{let st=SB.getStory(openId);if(!st)return;let path=SB.currentPath(st);let last=path[path.length-1];let choices=[$('wbA').value.trim(),$('wbB').value.trim()].filter(Boolean);SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:$('wbTitle').value||('Chapter '+(path.length+1)),content:$('wbContent').value,choices});$('writeBox').hidden=true;$('wbTitle').value=$('wbContent').value=$('wbA').value=$('wbB').value='';logLine('[CHAPTER] written by hand · sealed');render()};
+  $('verifyBtn').onclick=verifyCurrent;
+  $('exportText').onclick=()=>{let st=SB.getStory(openId);if(st){dl(st.title.replace(/[^\w-]+/g,'-')+'.txt',SB.exportText(st));logLine('[EXPORT] text written (chosen path)')}};
+  $('exportBundle').onclick=exportBundle;
+  $('deleteBtn').onclick=()=>{if(openId&&confirm('Delete this story? Its seals remain on the chain as a deletion record.')){SB.deleteStory(openId);openId=null;logLine('[MISSION] deleted · deletion sealed');render()}};
+  $('importBtn').onclick=()=>$('importFile').click();
+  $('importFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{let r=SB.importBundle(JSON.parse(t));openId=r.story.id;logLine('[IMPORT] verified · author '+(r.author?r.author.node_id:'unknown')+' · '+r.foreign+' foreign blocks');render()}catch(err){logLine('[IMPORT] rejected · '+err.message)}})};
+  $('saveIdentity').onclick=()=>{if(SB.ID){dl('identity.dat',JSON.stringify(RC.identityDict(SB.ID),null,2));logLine('[NODE] identity.dat saved — whoever holds it IS this node')}};
+  $('loadIdentity').onclick=()=>$('identityFile').click();
+  $('identityFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{SB.setID(RC.identityFromDict(JSON.parse(t)));logLine('[NODE] loaded '+SB.ID.node_id+' · '+SB.ID.fingerprint);render()}catch(err){logLine('[NODE] identity.dat rejected · '+err.message)}})};
+  $('exportChain').onclick=()=>{dl('storyblocks-chain.json',JSON.stringify({checkpoint:SB.CHAIN.base,blocks:SB.CHAIN.blocks},null,2));logLine('[CHAIN] exported · height '+SB.verifyChain().height)};
+  $('importChain').onclick=()=>$('chainFile').click();
+  $('chainFile').onchange=e=>{let f=e.target.files[0];if(!f)return;f.text().then(t=>{try{let p=JSON.parse(t);let cp=p.checkpoint||p.base||{height:0,hash:RC.GENESIS_PREV};let blocks=p.blocks||p;let v=RC.verifyChain(blocks,SB.ID,cp.hash);if(!v.ok)throw new Error('invalid at block '+v.failed_at+': '+v.reason);localStorage.setItem('storyblocks-chain',JSON.stringify({base:cp,blocks}));SB.loadChain();logLine('[CHAIN] imported · regula_core: OK');render()}catch(err){logLine('[CHAIN] import failed · '+err.message)}})};
+  logLine('[BOOT] StoryBlocks CETI edition · node '+(SB.ID?SB.ID.node_id:'unavailable'));
+  logLine('[CHAIN] regula_core height '+SB.verifyChain().height+' · '+(SB.verifyChain().ok?'OK':'FAIL'));
+  render();
+  let s=SB.settings();
+  if(s.mode==='local'){logLine('[LOCAL] auto-loading Qwen2.5-3B in this browser…');$('genStatus').textContent='Local Qwen auto-loading…';SB.preloadLocal(onLocalStatus).then(()=>{renderEngineStatus();if(SB.localStatus().state==='ready'){logLine('[LOCAL] Qwen ready — chapters generate on this machine');$('genStatus').textContent='Local Qwen ready.'}else if(SB.localStatus().state==='unsupported'){$('genStatus').textContent='Local Qwen needs WebGPU — or paste an OpenRouter key for the free router.'}})}
+  else{$('genStatus').textContent='OpenRouter free router selected — paste your key to write.'}
+}
 document.addEventListener('DOMContentLoaded',init);

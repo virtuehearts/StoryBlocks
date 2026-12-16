@@ -1,18 +1,53 @@
 # StoryBlocks — CETI Edition
 
-**Darknet.ca Labs · A self-hosted story engine · Every block sealed**
+**Darknet.ca Labs · A branching-story game in the Jero Terminal world · Every chapter sealed**
 
-A story is a chain of blocks. Each block is a scene, a decision, a door
-that only opens one way. StoryBlocks builds narratives block by block —
-you write, or the muse drafts, and every choice you make seals the next
-block to your node's ledger. When the story is done, it carries its own
-proof: who wrote it, in what order, and that not one word was changed
-after sealing.
+![StoryBlocks — the writer's desk, rain over Toronto](docs/artwork/storyblocks-hero.webp)
+
+Rain on the window. Mya at the terminal. A story that only opens one
+way. StoryBlocks is a story game built block by block: each block is
+a chapter, each chapter ends at two gates, and every choice you make
+seals the next block to your node's ledger. When the story is done,
+it carries its own proof: who wrote it, in what order, and that not
+one word was changed after sealing.
 
 No accounts. No server. No credits. Your stories and your key live in
 your browser, on your machine, under your control.
 
 ![StoryBlocks CETI edition](docs/screenshots/storyblocks.png)
+
+## The game
+
+- **Missions and save slots** — start a story mission or load a save;
+  the HUD tracks your chapter, sealed blocks, chain height, and
+  story integrity.
+- **Scenes from the Jero Terminal world** — the desk, Mya at the
+  terminal, the gates, the workshop, the archive hall, the core.
+  Seal chapters to unlock scenes in the archive.
+- **Mya, your guide** — she sits beside the story, names the current
+  mission, and assists with the engine you picked: seed a story
+  idea, draft the opening, weigh the two gates before you choose.
+  She never chooses for you.
+- **Two gates, every chapter** — pick a choice and it seals; the
+  path you chose is the story you export.
+
+## The engines
+
+Every generated word comes from a real model. There is no template
+generator.
+
+- **Local Qwen2.5-3B (default)** — auto-loads in your browser via
+  WebLLM (WebGPU) when the page opens, downloads once into your
+  browser cache, and writes on your machine. Nothing leaves the
+  browser.
+- **OpenRouter free router** — paste your own OpenRouter API key and
+  StoryBlocks calls only `openrouter/free`, the free models router.
+  The model is locked: StoryBlocks cannot spend your credits. Your
+  key is stored only in your browser and sent browser-direct to
+  OpenRouter. The reply names which free model actually served the
+  chapter.
+- **Write it yourself** — hand-written chapters seal exactly like
+  generated ones.
 
 ## The unified design
 
@@ -25,33 +60,25 @@ StoryBlocks runs on the same substrate as its sibling chambers,
   derived from the key (display only). Save and load `identity.dat`
   in the exact CETI format — an identity from plantlab or Jero
   Terminal loads here, and back.
-- **Signed ledger** — every story event (creation, block, choice,
+- **Signed ledger** — every story event (creation, chapter, choice,
   edit, import) seals a regula_core block: SHA256d canonical
   header+payload, RFC 6979 signature, chained from the
-  `CHAMBER_ZERO_SIGNED_DISK_LOCK` genesis. `/verify` replays the
-  chain and re-hashes every block's content.
+  `CHAMBER_ZERO_SIGNED_DISK_LOCK` genesis. Verify replays the chain
+  and re-hashes every chapter's content.
 - **Node verification** — export a story bundle and anyone can verify
   it: chain signatures, content hashes, and the author node. A forged
   word fails verification. A pruned seal is checkpoint-anchored, and
   the verifier says so honestly.
 - **Memory-bounded** — only the last 64 blocks stay loaded; older
   history folds into a checkpoint and still verifies link by link.
-- **Mya assist** — the custodian watches your path and offers the
-  next useful move: draft the opening, weigh a choice, verify seals.
 
 ## Writing
 
 - Create a story: title, genre, style, plot, perspective, pages per
-  block.
-- **Generate** the next block, or **write it yourself**. Each block
-  ends with two choices; picking one seals the branch and drafts the
-  next block. The path you chose is the story you export.
-- **Generators**, your pick:
-  - *Template muse* — offline, instant, seeded genre banks. Always
-    works, no key, no network.
-  - *Local Qwen2.5-3B* — WebLLM in the browser (WebGPU, tap to load).
-  - *OpenRouter* — your key, stored only in your browser, sent
-    browser-direct. No server ever sees it.
+  chapter — or let Mya seed the idea.
+- **Generate** the next chapter, or **write it yourself**. Each
+  chapter ends with two choices; picking one seals the branch and
+  drafts the next chapter.
 - **Export** the chosen path as text, or export a proof bundle
   (story + signed chain + node identity) that imports and verifies
   anywhere.
@@ -67,8 +94,26 @@ python3 run_local.py            # http://127.0.0.1:8923
 ```
 
 Or open `index.html` from disk, or serve the folder with anything.
-Live at [ceti.darknet.ca/storyblocks](https://ceti.darknet.ca/storyblocks/)
+Local Qwen needs WebGPU (Chrome/Edge); the OpenRouter free router
+works anywhere. Live at
+[ceti.darknet.ca/storyblocks](https://ceti.darknet.ca/storyblocks/)
 and [GitHub Pages](https://virtuehearts.github.io/StoryBlocks/).
+
+Tests: `node test_engine.js` — identity, sealing, choice paths,
+tamper rejection, generator settings and the free-router lock,
+bundle round-trips, checkpoint pruning.
+
+## Artwork
+
+Scenes from the Jero Terminal world, produced with a custom model
+via MGPU. Seal chapters in the game to unlock them in the archive.
+
+| | |
+|---|---|
+| ![Mya at the terminal](docs/artwork/mya-at-the-terminal.webp) | ![The gates](docs/artwork/the-gates.webp) |
+| *Mya at the terminal — Chapter 1* | *The gates — every choice* |
+| ![The archive hall](docs/artwork/archive-hall.webp) | ![The core](docs/artwork/the-core.webp) |
+| *The archive hall — sealed stories* | *The core — regula_core* |
 
 ## The CETI family
 

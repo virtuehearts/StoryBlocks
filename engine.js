@@ -1,11 +1,18 @@
 /* StoryBlocks engine — self-hosted, browser-local.
    Stories live in localStorage. Every story event seals a regula_core
    block signed by the node identity (same format as CETI plantlab and
-   Jero Terminal), so a story's authorship and integrity verify anywhere. */
+   Jero Terminal), so a story's authorship and integrity verify anywhere.
+
+   Generators (v2.1): local Qwen2.5-3B via WebLLM auto-loads in the
+   browser by default; OpenRouter is locked to the free models router
+   (openrouter/free) with the player's own key. There is no template
+   generator — every generated word comes from a real model. */
 'use strict';
 const SB=(()=>{
 const K={id:'storyblocks-identity',stories:'storyblocks-stories',settings:'storyblocks-settings',chain:'storyblocks-chain'};
 const GENRES=['science fiction','fantasy','mystery','horror','romance','adventure','literary'];
+const LOCAL_MODEL_ID='Qwen2.5-3B-Instruct-q4f16_1-MLC';
+const FREE_ROUTER='openrouter/free';
 let ID=null,CHAIN={base:{height:0,hash:RC.GENESIS_PREV},blocks:[]};
 const load=(k,d)=>{try{let v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -31,28 +38,125 @@ function verifyStory(st){let v=verifyChain();let seals=new Map();for(let blk of 
 function exportBundle(st){return{format:'storyblocks/2',exported:new Date().toISOString(),node:ID?{node_id:ID.node_id,fingerprint:ID.fingerprint,btc:RC.btcAddress(ID)}:null,story:st,chain:{checkpoint:CHAIN.base,blocks:CHAIN.blocks}}}
 function importBundle(bundle){if(!bundle||bundle.format!=='storyblocks/2'||!bundle.story)throw new Error('not a storyblocks/2 bundle');let cp=bundle.chain&&bundle.chain.checkpoint?bundle.chain.checkpoint:{height:0,hash:RC.GENESIS_PREV};let blocks=bundle.chain&&Array.isArray(bundle.chain.blocks)?bundle.chain.blocks:[];let v=RC.verifyChain(blocks,null,cp.hash);if(!v.ok)throw new Error('chain invalid at block '+v.failed_at+': '+v.reason);for(let b of bundle.story.blocks){if(contentHash(b.content)!==b.hash)throw new Error('content hash mismatch in block '+b.id)}let st=bundle.story;st.id=uid();putStory(st);seal({kind:'story_imported',story:st.id,from_node:bundle.node?bundle.node.node_id:'unknown'});return{story:st,author:bundle.node,foreign:v.foreign}}
 function exportText(st){let path=currentPath(st);let out=st.title+'\n'+'='.repeat(Math.min(60,st.title.length))+'\n';if(st.plot)out+='\n'+st.plot+'\n';for(let b of path){out+='\n\n'+(b.title||'—')+'\n\n'+b.content;if(b.chosen!==null&&b.chosen!==undefined)out+='\n\n> '+b.choices[b.chosen]}out+='\n\n— sealed by '+(ID?ID.node_id:'unknown node')+' · regula_core height '+verifyChain().height+'\n';return out}
-/* ---------- template muse (offline generator) ---------- */
-const BANK={
-'science fiction':{open:['The signal arrived three minutes before it was sent.','Nobody on the station remembered authorizing the burn.','The archive insisted the colony ship had never launched.'],mid:['{hero} checked the log twice, because the first answer could not be true.','Somewhere below the deck plates, something knocked in a pattern too regular to be machinery.','The map updated itself, and the new coastline had no business existing.','"We are not lost," the navigator said. "We are early."'],choice:['Follow the signal to its source','Seal the hatch and log the anomaly','Wake the captain','Trust the archive over the instruments']},
-'fantasy':{open:['The seventh bell rang for a tower that had burned a century ago.','Every map in the guildhall ended at the same unnamed river.','The dragon had stopped hoarding gold and started hoarding names.'],mid:['{hero} counted the doors again. There were more than yesterday.','The old spell held, but it held the way ice holds a river in March.','A raven watched from the gatepost, patient as a creditor.','"Names have weight," the keeper said. "Spend yours carefully."'],choice:['Cross the unnamed river','Ask the keeper the price','Burn the map','Follow the raven']},
-'mystery':{open:['The last train left at midnight. The body was found at eleven.','Every witness described the same stranger, and none of them had met.','The letter was postmarked tomorrow.'],mid:['{hero} wrote the timeline on the wall and watched it refuse to agree with itself.','The housekeeper polished the same glass for the third time.','A second key existed. It always had.','"Ask me what I saw," the driver said, "not what I remember."'],choice:['Confront the housekeeper','Follow the second key','Rebuild the timeline','Open the letter']},
-'horror':{open:['The house had one more window than the plans allowed.','Every recording ended at the same second, mid-word.','The town bell rang at noon for a funeral nobody scheduled.'],mid:['{hero} stopped counting the footsteps when they started counting back.','The photograph showed the room empty. The room disagreed.','Something in the walls had learned the shape of a knock.','"Don\'t answer it," the note said, in handwriting that was almost familiar.'],choice:['Open the extra window','Play the recording backwards','Answer the knock','Burn the photograph']},
-'romance':{open:['They kept meeting at the wrong station, on the right days.','The letter arrived ten years late, still warm from someone\'s pocket.','One umbrella, two strangers, and a city that would not stop raining.'],mid:['{hero} rehearsed the sentence all morning and forgot it on sight.','The café owner had started setting out two cups.','"You remembered," she said, like it was an accusation and a gift.','Some doors only open from the other side, and somebody has to knock first.'],choice:['Knock first','Write the letter back','Take the wrong train together','Say the rehearsed sentence']},
-'adventure':{open:['The map was wrong in exactly the way that gets people killed.','Three days of water, four days of desert.','The rope bridge had been cut from the far side.'],mid:['{hero} tied the knot the way the old guide taught, twice, and trusted it once.','The river changed its mind about direction overnight.','Somewhere ahead, drums. Somewhere behind, silence. Both were worse than the other.','"We go at dawn," the guide said, "or the mountain decides for us."'],choice:['Cross at dawn','Follow the drums','Climb for the ridge','Wait out the river']},
-'literary':{open:['The house sold in spring, but nobody could say who had bought it.','She kept the garden the way her mother had: as an argument with time.','The ferry came twice a day, and twice a day it left without him.'],mid:['{hero} learned the names of things only after they were gone.','Grief, it turned out, had a schedule, and it kept poor hours.','The letter stayed in the drawer, which is its own kind of answer.','"We were happy," he said, testing the sentence for leaks.'],choice:['Open the drawer','Take the evening ferry','Plant something perennial','Say it out loud']}};
-function seededRand(seed){let s=seed>>>0;return()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648}}
-function heroName(st){let m=(st.plot||'').match(/\b([A-Z][a-z]{2,})\b/);return m?m[1]:'the traveller'}
-function templateBlock(st){let bank=BANK[st.genre]||BANK['science fiction'];let path=currentPath(st);let rnd=seededRand([...st.id].reduce((n,c)=>n*31+c.charCodeAt(0),7)+path.length*97);let pick=a=>a[Math.floor(rnd()*a.length)];let hero=heroName(st);let parts=[];if(!path.length){parts.push(pick(bank.open));if(st.plot)parts.push(st.plot.trim())}else{let last=path[path.length-1];if(last.chosen!==null&&last.chosen!==undefined)parts.push('So it was decided: '+last.choices[last.chosen].toLowerCase()+'.')}let target=st.pages*3;while(parts.length<target+2)parts.push(pick(bank.mid).replace('{hero}',hero));let choices=[...bank.choice].sort(()=>rnd()-0.5).slice(0,2);return{title:'Block '+(path.length+1),content:parts.join('\n\n'),choices}}
-function templateChoices(st){let bank=BANK[st.genre]||BANK['science fiction'];let rnd=seededRand(Date.now()%100000);return[...bank.choice].sort(()=>rnd()-0.5).slice(0,2)}
-/* ---------- model generators ---------- */
-function settings(){return load(K.settings,{mode:'template',model:'nousresearch/deephermes-3-mistral-24b-preview:free',key:'',temperature:0.7})}
-function saveSettings(s){save(K.settings,s)}
-function buildPrompt(st){let path=currentPath(st);let prev=path.map(b=>b.content).join('\n\n').slice(-4000);let p='You are writing a story titled "'+st.title+'". Genre: '+st.genre+'.';if(st.style)p+=' Writing style: '+st.style+'.';if(st.plot)p+=' Plot summary: '+st.plot+'.';p+=' Perspective: '+st.perspective+'.';if(prev)p+='\nContext from previous blocks: '+prev;p+='\nWrite approximately '+st.pages+' page(s) continuing the story. Then on the last two lines, write exactly two distinct short choices (max 120 characters each) for what happens next, each prefixed with "CHOICE: ".';return p}
-function parseGen(text){let lines=text.split(/\n+/);let choices=[];let body=[];for(let l of lines){let m=l.match(/^\s*CHOICE:\s*(.+)/i);if(m&&choices.length<2)choices.push(m[1].trim().slice(0,120));else body.push(l)}return{content:body.join('\n').trim(),choices}}
-async function openRouterBlock(st){let s=settings();if(!s.key)throw new Error('No OpenRouter key in settings');let res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+s.key,'Content-Type':'application/json','HTTP-Referer':'https://ceti.darknet.ca/storyblocks/','X-Title':'StoryBlocks CETI'},body:JSON.stringify({model:s.model,temperature:s.temperature,messages:[{role:'user',content:buildPrompt(st)}]})});let data=await res.json();if(!res.ok)throw new Error((data.error&&data.error.message)||('OpenRouter error '+res.status));let out=parseGen(data.choices[0].message.content);if(out.choices.length<2)out.choices=templateChoices(st);return{title:'Block '+(currentPath(st).length+1),content:out.content,choices:out.choices}}
-let webllmEngine=null;
-async function webllmBlock(st,onStatus){if(!webllmEngine){if(onStatus)onStatus('loading Qwen2.5-3B (WebGPU)…');let mod=await import('https://esm.run/@mlc-ai/web-llm@0.2.79');webllmEngine=await mod.CreateMLCEngine('Qwen2.5-3B-Instruct-q4f16_1-MLC',{initProgressCallback:r=>{if(onStatus)onStatus(r.text||'loading…')}})}let reply=await webllmEngine.chat.completions.create({messages:[{role:'user',content:buildPrompt(st)}],temperature:0.7,max_tokens:900});let out=parseGen(reply.choices[0].message.content);if(out.choices.length<2)out.choices=templateChoices(st);return{title:'Block '+(currentPath(st).length+1),content:out.content,choices:out.choices}}
-async function generate(st,onStatus){let s=settings();if(s.mode==='openrouter')return openRouterBlock(st);if(s.mode==='webllm')return webllmBlock(st,onStatus);return templateBlock(st)}
-return{GENRES,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,templateChoices,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
+/* ---------- settings: two engines only ----------
+   mode 'local' (default, auto-loads) or 'openrouter' (free router).
+   Any older stored mode — including the retired template muse and the
+   old 'webllm' label — migrates to 'local'. The OpenRouter model is
+   always the free router; a stored arbitrary model is never used. */
+function normalizeSettings(s){s=s&&typeof s==='object'?s:{};let t=parseFloat(s.temperature);return{mode:s.mode==='openrouter'?'openrouter':'local',model:FREE_ROUTER,key:typeof s.key==='string'?s.key.trim():'',temperature:isFinite(t)?Math.min(1.5,Math.max(0,t)):0.7}}
+function settings(){return normalizeSettings(load(K.settings,{}))}
+function saveSettings(s){save(K.settings,normalizeSettings(s))}
+/* ---------- local Qwen (WebLLM, auto-load) ---------- */
+const LOCAL={state:'idle',progress:0,message:'Local Qwen standing by',engine:null,promise:null};
+function localStatus(){return{state:LOCAL.state,progress:LOCAL.progress,message:LOCAL.message,model:LOCAL_MODEL_ID}}
+function setLocal(state,progress,message,onStatus){LOCAL.state=state;if(typeof progress==='number')LOCAL.progress=Math.min(1,Math.max(0,progress));if(message)LOCAL.message=message;if(onStatus)onStatus(localStatus())}
+async function loadLocal(onStatus){
+  if(LOCAL.engine){setLocal('ready',1,'Local Qwen ready — running on this machine',onStatus);return LOCAL.engine}
+  if(LOCAL.promise)return LOCAL.promise;
+  if(typeof navigator==='undefined'||!navigator.gpu){setLocal('unsupported',0,'WebGPU is not available in this browser',onStatus);throw new Error('Local Qwen needs WebGPU. Use a WebGPU browser (Chrome/Edge), or paste an OpenRouter key to run on the free router.')}
+  setLocal('loading',0,'Loading local Qwen2.5-3B…',onStatus);
+  LOCAL.promise=(async()=>{
+    try{
+      let mod=await import('https://esm.run/@mlc-ai/web-llm@0.2.79');
+      let engine=await mod.CreateMLCEngine(LOCAL_MODEL_ID,{initProgressCallback:r=>{
+        let p=(r&&typeof r.progress==='number')?r.progress:null;
+        setLocal('loading',p!==null?p:LOCAL.progress,(r&&r.text)?r.text:'Loading local Qwen…',onStatus);
+      }});
+      LOCAL.engine=engine;setLocal('ready',1,'Local Qwen ready — running on this machine',onStatus);return engine;
+    }catch(e){LOCAL.promise=null;setLocal('error',0,'Local Qwen failed to load: '+(e&&e.message?e.message:e),onStatus);throw e}
+  })();
+  return LOCAL.promise;
+}
+function preloadLocal(onStatus){return loadLocal(onStatus).catch(()=>null)}
+/* ---------- one chat door for both engines ---------- */
+async function chat(messages,hooks,maxTokens){
+  let s=settings();
+  let say=hooks&&hooks.text?hooks.text:null;
+  if(s.mode==='openrouter'){
+    if(!s.key)throw new Error('Paste your OpenRouter API key first — StoryBlocks runs it on the free router only ('+FREE_ROUTER+').');
+    if(say)say('Asking the OpenRouter free router…');
+    let res;
+    try{res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+s.key,'Content-Type':'application/json','HTTP-Referer':'https://ceti.darknet.ca/storyblocks/','X-Title':'StoryBlocks CETI'},body:JSON.stringify({model:FREE_ROUTER,temperature:s.temperature,max_tokens:maxTokens||900,messages})})}
+    catch(e){throw new Error('Could not reach OpenRouter: '+(e&&e.message?e.message:e))}
+    let data=null;try{data=await res.json()}catch(e){}
+    if(!res.ok)throw new Error((data&&data.error&&data.error.message)||('OpenRouter error '+res.status+(res.status===401?' — check the key':res.status===429?' — free-router rate limit, wait a minute':'')));
+    let text=data&&data.choices&&data.choices[0]&&data.choices[0].message?data.choices[0].message.content:'';
+    if(!text)throw new Error('The free router returned an empty reply — press Generate again.');
+    return{text,servedModel:(data&&data.model)||FREE_ROUTER,via:'openrouter'};
+  }
+  let engine=await loadLocal(hooks&&hooks.local?hooks.local:null);
+  if(say)say('Local Qwen is writing…');
+  let reply=await engine.chat.completions.create({messages,temperature:s.temperature,max_tokens:maxTokens||900});
+  let text=reply&&reply.choices&&reply.choices[0]&&reply.choices[0].message?reply.choices[0].message.content:'';
+  if(!text)throw new Error('Local Qwen returned an empty reply — press Generate again.');
+  return{text,servedModel:LOCAL_MODEL_ID,via:'local'};
+}
+async function checkOpenRouterKey(){
+  let s=settings();if(!s.key)throw new Error('No OpenRouter key saved in this browser yet.');
+  let res=await fetch('https://openrouter.ai/api/v1/key',{headers:{'Authorization':'Bearer '+s.key}});
+  let data=null;try{data=await res.json()}catch(e){}
+  if(!res.ok)throw new Error((data&&data.error&&data.error.message)||('Key check failed ('+res.status+')'));
+  let d=(data&&data.data)||{};
+  return{ok:true,label:d.label||'',usage:typeof d.usage==='number'?d.usage:null,limit:typeof d.limit==='number'?d.limit:null,freeDaily:d.free_model_daily_requests||null};
+}
+/* ---------- story generation ---------- */
+function buildMessages(st){
+  let path=currentPath(st);
+  let prev=path.map(b=>b.content).join('\n\n').slice(-4000);
+  let last=path[path.length-1];
+  let user='Story title: "'+st.title+'"\nGenre: '+st.genre;
+  if(st.style)user+='\nWriting style: '+st.style;
+  if(st.plot)user+='\nPlot summary: '+st.plot;
+  user+='\nPerspective: '+st.perspective+' person';
+  if(prev)user+='\n\nStory so far:\n'+prev;
+  if(last&&last.chosen!==null&&last.chosen!==undefined)user+='\n\nThe reader chose: "'+last.choices[last.chosen]+'". Continue from that choice.';
+  else if(!path.length)user+='\n\nWrite the opening block.';
+  user+='\n\nWrite approximately '+st.pages+' page(s) of story prose. End at a moment of real decision. Then, as the final two lines of your reply, write exactly two distinct short choices for what happens next, each on its own line prefixed with "CHOICE: " (max 120 characters each). No preamble, no headings, no commentary outside the story.';
+  return[{role:'system',content:'You are the story engine inside StoryBlocks, a self-hosted branching-story game. You write vivid, concrete prose and always end with two CHOICE lines.'},{role:'user',content:user}];
+}
+function parseGen(text){let lines=String(text||'').split(/\n+/);let choices=[];let body=[];for(let l of lines){let m=l.match(/^\s*(?:[-*\d.)\s]*)?CHOICE:\s*(.+)/i);if(m&&choices.length<2)choices.push(m[1].trim().slice(0,120));else body.push(l)}return{content:body.join('\n').trim(),choices}}
+async function generate(st,onStatus){
+  let hooks={text:s=>{if(onStatus)onStatus(s)},local:st2=>{if(onStatus)onStatus(st2.message)}};
+  let r=await chat(buildMessages(st),hooks,900);
+  let out=parseGen(r.text);
+  if(!out.content)throw new Error('The model returned no story text — press Generate again.');
+  if(out.choices.length<2){
+    if(onStatus)onStatus('Asking the model for two choices…');
+    let tail=out.content.slice(-1200);
+    let r2=await chat([{role:'system',content:'You reply with exactly two lines and nothing else.'},{role:'user',content:'A story block ends like this:\n\n'+tail+'\n\nGive two distinct short choices for what happens next. Reply with exactly two lines, each prefixed with "CHOICE: " (max 120 characters each).'}],hooks,160);
+    let extra=parseGen(r2.text).choices;
+    for(let c of extra){if(out.choices.length<2&&!out.choices.includes(c))out.choices.push(c)}
+    r={text:r.text,servedModel:r2.servedModel,via:r2.via};
+  }
+  if(out.choices.length<2)throw new Error('The model did not return two choices — press Generate again.');
+  return{title:'Chapter '+(currentPath(st).length+1),content:out.content,choices:out.choices,servedModel:r.servedModel,via:r.via};
+}
+/* ---------- Mya assist: the local guide on the mission ---------- */
+async function assistHint(st,onStatus){
+  let path=currentPath(st);let last=path[path.length-1];
+  if(!last||!last.choices||last.choices.length<2)throw new Error('No open choice to weigh yet.');
+  let hooks={text:s=>{if(onStatus)onStatus(s)},local:st2=>{if(onStatus)onStatus(st2.message)}};
+  let r=await chat([
+    {role:'system',content:'You are Mya, the custodian guide inside the StoryBlocks game. You help the player weigh a story choice. You never choose for them.'},
+    {role:'user',content:'Story: "'+st.title+'" ('+st.genre+'). The latest chapter ends:\n\n'+last.content.slice(-1500)+'\n\nThe two choices are:\n1. '+last.choices[0]+'\n2. '+last.choices[1]+'\n\nIn at most 90 words: name what each choice promises and what it costs, in Mya\'s plain voice. End with one short question back to the player. No lists, no headings.'}
+  ],hooks,260);
+  return{text:r.text.trim(),servedModel:r.servedModel,via:r.via};
+}
+async function storySeed(genre,onStatus){
+  let hooks={text:s=>{if(onStatus)onStatus(s)},local:st2=>{if(onStatus)onStatus(st2.message)}};
+  let r=await chat([
+    {role:'system',content:'You are Mya, seeding a new story mission inside StoryBlocks. Reply in the exact line format asked for.'},
+    {role:'user',content:'Invent one fresh '+(genre||'science fiction')+' story seed. Reply with exactly three lines:\nTITLE: <a title, max 60 characters>\nSTYLE: <writing style, max 100 characters>\nPLOT: <two or three sentences of plot, max 400 characters>'}
+  ],hooks,300);
+  let seed={title:'',style:'',plot:''};
+  for(let l of String(r.text).split(/\n+/)){
+    let m=l.match(/^\s*TITLE:\s*(.+)/i);if(m)seed.title=m[1].trim().slice(0,80);
+    m=l.match(/^\s*STYLE:\s*(.+)/i);if(m)seed.style=m[1].trim().slice(0,120);
+    m=l.match(/^\s*PLOT:\s*(.+)/i);if(m)seed.plot=m[1].trim().slice(0,600);
+  }
+  if(!seed.title&&!seed.plot)throw new Error('Mya could not seed a story that time — try again.');
+  seed.servedModel=r.servedModel;seed.via=r.via;return seed;
+}
+return{GENRES,LOCAL_MODEL_ID,FREE_ROUTER,loadIdentity,loadChain,ensureGenesis,verifyChain,verifyStory,stories,createStory,getStory,putStory,deleteStory,currentPath,addBlock,choose,editBlock,exportBundle,importBundle,exportText,generate,assistHint,storySeed,checkOpenRouterKey,loadLocal,preloadLocal,localStatus,parseGen,settings,saveSettings,contentHash,get ID(){return ID},setID(id){ID=id;save(K.id,RC.identityDict(id))},get CHAIN(){return CHAIN}};
 })();
 if(typeof module!=='undefined')module.exports=SB;

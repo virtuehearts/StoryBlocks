@@ -1,50 +1,107 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050a0b"><meta name="description" content="StoryBlocks — self-hosted story writing on the CETI regula_core substrate. Build branching narratives block by block; every block sealed by your node identity. No accounts, no server."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060b0e'/%3E%3Ctext x='4' y='22' font-family='monospace' font-size='18' fill='%23a6efae'%3E%3E_%3C/text%3E%3C/svg%3E"><title>StoryBlocks — CETI Edition</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#050a0b"><meta name="description" content="StoryBlocks — a branching-story game in the Jero Terminal world, on the CETI regula_core substrate. Local Qwen writes with you in your browser; every chapter sealed by your node identity. No accounts, no server."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23060b0e'/%3E%3Ctext x='4' y='22' font-family='monospace' font-size='18' fill='%23a6efae'%3E%3E_%3C/text%3E%3C/svg%3E"><title>StoryBlocks — CETI Edition</title><style>
 *{box-sizing:border-box}html,body{margin:0;background:#050a0b;color:#d8e6d5;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
-a{color:#a6efae}button{background:#0b1512;color:#a6efae;border:1px solid #2a4a3a;padding:7px 10px;cursor:pointer;font:inherit;font-size:12px}button:hover{background:#123024}button.primary{background:#173d28;color:#eaffef}
-input,select,textarea{background:#08110d;color:#e6f5e2;border:1px solid #2a4a3a;padding:7px;font:inherit;width:100%}
-header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #1d3329;flex-wrap:wrap;gap:8px}
-.brand{font-size:20px;letter-spacing:2px;color:#eaffef}.eyebrow{font-size:10px;letter-spacing:3px;color:#7fae8c}
-main{display:grid;grid-template-columns:280px 1fr 300px;gap:12px;padding:12px;max-width:1500px;margin:0 auto}
-.panel{border:1px solid #1d3329;background:#071009;margin-bottom:12px}.panelhead{padding:8px 10px;border-bottom:1px solid #1d3329;font-size:11px;letter-spacing:2px;color:#a6efae}.panelbody{padding:10px}
-.storyItem{border:1px solid #1d3329;padding:8px;margin-bottom:8px;cursor:pointer}.storyItem.active{border-color:#a6efae;background:#0b1a10}.storyItem b{color:#eaffef}
-.sub{color:#8fb59b;font-size:12px}.meter{display:flex;justify-content:space-between;gap:8px;margin:4px 0;font-size:12px}.meter b{color:#eaffef;word-break:break-all;text-align:right}
-#reader{min-height:300px}.block{border-left:3px solid #2a4a3a;padding:8px 12px;margin:10px 0;background:#08130c}.block h3{margin:2px 0 6px;color:#eaffef;font-size:14px}.block p{white-space:pre-wrap;line-height:1.55;margin:6px 0}
-.choiceRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.choiceRow button{flex:1;text-align:left}
-.chosenTag{color:#e8b97c;font-size:11px}.sealTag{color:#5f8a6d;font-size:11px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
-#log{max-height:180px;overflow:auto;font-size:12px;white-space:pre-wrap;color:#9fd3ab}
-label{font-size:11px;letter-spacing:1px;color:#7fae8c;display:block;margin:8px 0 3px}
-footer{padding:12px 16px;color:#5f8a6d;font-size:12px;border-top:1px solid #1d3329;text-align:center}
-@media(max-width:1000px){main{grid-template-columns:1fr}#colStory{order:-1}}
+body:after{content:'';position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0,transparent 3px,#0002 4px);z-index:50}
+a{color:#a6efae}button{background:#0b1512;color:#a6efae;border:1px solid #2a4a3a;padding:8px 11px;cursor:pointer;font:inherit;font-size:12px}button:hover{background:#123024}button:disabled{opacity:.5;cursor:wait}button.primary{background:#a3e5b9;color:#07130b;font-weight:700;border-color:#a3e5b9}button.primary:hover{background:#c2f5cf}
+input,select,textarea{background:#08110d;color:#e6f5e2;border:1px solid #2a4a3a;padding:8px;font:inherit;width:100%}
+.hero{position:relative;background:url('assets/desk.webp') center 38%/cover no-repeat;border-bottom:1px solid #1d3329}
+.heroShade{background:linear-gradient(90deg,#050a0bee 20%,#050a0b88 55%,#050a0b33);padding:26px 20px 20px}
+.eyebrow{font-size:10px;letter-spacing:3px;color:#7fae8c}.brand{font-size:clamp(28px,5vw,46px);font-weight:900;letter-spacing:.04em;color:#eaffef;text-shadow:0 0 26px #70d9bc55;margin:4px 0 6px}
+.tagline{color:#bfe8c8;max-width:560px;line-height:1.5;font-size:13px}
+.hud{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:9px 16px;border-bottom:1px solid #1d3329;background:#071009;font-size:11px;letter-spacing:1px}
+.hud .chip{border:1px solid #2a4a3a;padding:4px 9px;color:#9fd3ab}.hud .chip b{color:#eaffef}.hud .chip.gold{color:#e8b97c;border-color:#6b5322}
+main{display:grid;grid-template-columns:290px minmax(0,1fr) 320px;gap:14px;padding:14px;max-width:1520px;margin:0 auto}
+.panel{border:1px solid #1d3329;background:#071009;margin-bottom:14px;border-radius:5px;overflow:hidden}.panelhead{padding:9px 11px;border-bottom:1px solid #1d3329;font-size:11px;letter-spacing:2px;color:#7fe3c0;background:#0a1418}.panelbody{padding:11px}
+.storyItem{border:1px solid #1d3329;padding:9px;margin-bottom:8px;cursor:pointer;border-radius:4px}.storyItem:hover{border-color:#3f7a58}.storyItem.active{border-color:#a6efae;background:#0b1a10}.storyItem b{color:#eaffef}
+.sub{color:#8fb59b;font-size:12px;line-height:1.5}.meter{display:flex;justify-content:space-between;gap:8px;margin:5px 0;font-size:12px}.meter b{color:#eaffef;word-break:break-all;text-align:right}
+.scene{width:100%;aspect-ratio:16/8;object-fit:cover;display:block;background:#080f12}
+.sceneBar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;border-top:1px solid #1d3329;background:#0a1418;font-size:11px;letter-spacing:1px}
+#sceneName{color:#eaffef}#missionLine{color:#e8b97c}
+.track{height:6px;background:#16261e;margin:6px 0 2px}.track i{display:block;background:#8ae0b3;height:100%;width:0;transition:width .4s}
+#reader{min-height:280px}.block{border-left:3px solid #2a4a3a;padding:10px 13px;margin:12px 0;background:#08130c;border-radius:0 4px 4px 0}.block h3{margin:2px 0 7px;color:#eaffef;font-size:15px;letter-spacing:.06em}.block p{white-space:pre-wrap;line-height:1.65;margin:7px 0;font-size:14.5px}
+.choiceRow{display:grid;gap:7px;margin-top:10px}.choiceRow button{text-align:left;font-size:13px;padding:11px 12px;background:#0e211c;border-color:#375d43}.choiceRow button:hover{color:#e2ffed;border-color:#a6efae}.choiceRow button:disabled{opacity:.45}
+.chosenTag{color:#e8b97c;font-size:11px;letter-spacing:1px}.sealTag{color:#5f8a6d;font-size:11px;margin-top:7px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}.row>*{flex:1}
+#log{max-height:170px;overflow:auto;font-size:12px;white-space:pre-wrap;color:#9fd3ab;line-height:1.55}
+label{font-size:11px;letter-spacing:1px;color:#7fae8c;display:block;margin:9px 0 3px}
+.myaRow{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:start}.myaRow img{width:76px;height:76px;object-fit:cover;border:1px solid #33494a;border-radius:4px}
+#myaSays{background:#0a1a12;border:1px solid #2a4a3a;padding:9px 10px;font-size:12.5px;line-height:1.55;color:#dff5e2;border-radius:4px;min-height:56px;white-space:pre-wrap}
+#assistList button{width:100%;text-align:left;margin:3px 0;font-size:11.5px}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{border:1px solid #1d3329;border-radius:4px;overflow:hidden;background:#0a1418}.tile img{width:100%;height:74px;object-fit:cover;display:block}.tile .cap{padding:5px 7px;font-size:10px;letter-spacing:1px;color:#9fd3ab}.tile.locked{opacity:.55}.tile.locked .cap{color:#7fae8c}
+.bar{height:7px;background:#16261e;margin:7px 0 4px;border:1px solid #1d3329}.bar i{display:block;background:#8ae0b3;height:100%;width:0;transition:width .4s}
+.lockedModel{border:1px dashed #375d43;padding:7px 9px;font-size:12px;color:#eaffef;background:#08130c}
+footer{padding:14px 16px;color:#5f8a6d;font-size:12px;border-top:1px solid #1d3329;text-align:center;line-height:1.7}
+main>*{min-width:0}
+@media(max-width:1050px){main{grid-template-columns:1fr}#colStory{order:-1}.scene{aspect-ratio:16/9}}
+@media(max-width:640px){main{padding:10px;gap:10px}.row{flex-direction:column}.row>*{width:100%}.block p{overflow-wrap:anywhere}.hud{padding:8px 10px}.heroShade{padding:20px 14px 16px}.panelbody{padding:10px}.meter b{max-width:55%}}
 </style></head><body>
-<header><div><div class="eyebrow">DARKNET.CA LABS / CETI EDITION</div><div class="brand">STORYBLOCKS</div></div><div class="sub" id="nodeStatus">node: —</div></header>
+<header class="hero"><div class="heroShade">
+<div class="eyebrow">DARKNET.CA LABS / CETI EDITION / A JERO TERMINAL WORLD GAME</div>
+<div class="brand">STORYBLOCKS</div>
+<div class="tagline">Rain on the window, Mya at the terminal, a story that only opens one way. Write it chapter by chapter with a local Qwen running in your browser — every choice seals the next block to your node's ledger.</div>
+</div></header>
+<div class="hud">
+<span class="chip">CHAPTER <b id="hudChapter">—</b></span>
+<span class="chip">BLOCKS SEALED <b id="hudBlocks">0</b></span>
+<span class="chip">CHAIN HEIGHT <b id="hudHeight">0</b></span>
+<span class="chip gold" id="hudEngine">ENGINE: LOCAL QWEN LOADING…</span>
+<span class="chip" id="nodeStatus">node: —</span>
+</div>
 <main>
 <section id="colList">
-<div class="panel"><div class="panelhead">STORIES</div><div class="panelbody"><div id="storyList"></div></div></div>
-<div class="panel"><div class="panelhead">NEW STORY</div><div class="panelbody">
+<div class="panel"><div class="panelhead">SAVE SLOTS</div><div class="panelbody"><div id="storyList"></div></div></div>
+<div class="panel"><div class="panelhead">NEW MISSION</div><div class="panelbody">
 <label>TITLE</label><input id="nsTitle" maxlength="80" placeholder="The Last Ferry">
 <label>GENRE</label><select id="nsGenre"></select>
 <label>WRITING STYLE</label><input id="nsStyle" maxlength="120" placeholder="quiet, rain-soaked, first person">
 <label>PLOT SUMMARY</label><textarea id="nsPlot" rows="3" maxlength="600" placeholder="Mara keeps the lighthouse on a coast that is forgetting its shape…"></textarea>
 <label>PERSPECTIVE</label><select id="nsPersp"><option value="third">Third person</option><option value="first">First person</option><option value="second">Second person</option></select>
-<label>PAGES PER BLOCK (1–10)</label><input id="nsPages" type="number" min="1" max="10" value="1">
-<div class="row"><button class="primary" id="nsCreate">CREATE STORY</button></div>
+<label>PAGES PER CHAPTER (1–10)</label><input id="nsPages" type="number" min="1" max="10" value="1">
+<div class="row"><button id="seedBtn">MYA: SEED AN IDEA</button></div>
+<div class="row"><button class="primary" id="nsCreate">START MISSION</button></div>
+<p class="sub">Mya seeds ideas with the same engine that writes chapters — local Qwen by default.</p>
 </div></div>
 </section>
 <section id="colStory">
-<div class="panel"><div class="panelhead" id="storyHead">NO STORY OPEN</div><div class="panelbody">
-<div id="reader"><p class="sub">Create a story or open one from the list. Every block you write or generate is sealed by your node identity — authorship you can prove, on a chain anyone can verify.</p></div>
+<div class="panel"><div class="panelhead" id="storyHead">NO MISSION OPEN</div>
+<img class="scene" id="sceneArt" src="assets/desk.webp" alt="The writer's desk, rain over Toronto">
+<div class="sceneBar"><span id="sceneName">THE WRITER'S DESK</span><span id="missionLine">MISSION: start a story, or load a save slot.</span></div>
+<div class="panelbody"><div class="meter"><span>STORY INTEGRITY</span><b id="integrityVal">0%</b></div><div class="track"><i id="integrityBar"></i></div></div>
+</div>
+<div class="panel"><div class="panelhead">THE STORY</div><div class="panelbody">
+<div id="reader"><p class="sub">Create a story or open a save slot. Every chapter you write or generate is sealed by your node identity — authorship you can prove, on a chain anyone can verify.</p></div>
 <div id="actions" hidden>
-<div class="row"><button class="primary" id="genBtn">GENERATE NEXT BLOCK</button><button id="writeBtn">WRITE IT MYSELF</button></div>
-<div id="writeBox" hidden><label>BLOCK TITLE</label><input id="wbTitle" maxlength="90"><label>CONTENT</label><textarea id="wbContent" rows="6"></textarea><label>CHOICE A</label><input id="wbA" maxlength="120"><label>CHOICE B</label><input id="wbB" maxlength="120"><div class="row"><button class="primary" id="wbSave">SEAL BLOCK</button></div></div>
+<div class="row"><button class="primary" id="genBtn">GENERATE NEXT CHAPTER</button><button id="writeBtn">WRITE IT MYSELF</button></div>
+<div id="writeBox" hidden><label>CHAPTER TITLE</label><input id="wbTitle" maxlength="90"><label>CONTENT</label><textarea id="wbContent" rows="6"></textarea><label>CHOICE A</label><input id="wbA" maxlength="120"><label>CHOICE B</label><input id="wbB" maxlength="120"><div class="row"><button class="primary" id="wbSave">SEAL CHAPTER</button></div></div>
 <div class="row"><button id="exportText">EXPORT TEXT</button><button id="exportBundle">EXPORT BUNDLE (PROOF)</button><button id="verifyBtn">VERIFY STORY</button></div>
 <div class="row"><button id="importBtn">IMPORT BUNDLE</button><button id="deleteBtn">DELETE STORY</button></div>
 <input type="file" id="importFile" accept=".json" hidden>
 </div>
 </div></div>
-<div class="panel"><div class="panelhead">CONSOLE</div><div class="panelbody"><div id="log"></div></div></div>
+<div class="panel"><div class="panelhead">TERMINAL</div><div class="panelbody"><div id="log"></div></div></div>
 </section>
 <aside>
+<div class="panel"><div class="panelhead">MYA — YOUR GUIDE</div><div class="panelbody">
+<div class="myaRow"><img src="assets/mya.webp" alt="Mya"><div id="myaSays">Rain's coming down over the tower. Pick a save slot, or start a new mission — I'll be at the terminal either way.</div></div>
+<div id="assistList" style="margin-top:9px"></div>
+<p class="sub">Mya assists on the mission with the engine you picked — local Qwen by default. She weighs choices and seeds ideas; she never chooses for you.</p>
+</div></div>
+<div class="panel"><div class="panelhead">ENGINE</div><div class="panelbody">
+<label>MODE</label><select id="genMode"><option value="local">Local Qwen2.5-3B — auto-loads here (WebGPU)</option><option value="openrouter">OpenRouter free router — paste your key</option></select>
+<div id="localBox">
+<div class="bar"><i id="localBar"></i></div>
+<p class="sub" id="localStatus">Local Qwen loading…</p>
+<p class="sub">The model downloads once into your browser cache and runs on your machine. Nothing you write leaves this browser.</p>
+</div>
+<div id="orBox" hidden>
+<label>OPENROUTER API KEY (stored only in this browser)</label><input id="orKey" type="password" autocomplete="off" placeholder="sk-or-…">
+<label>MODEL — LOCKED TO FREE</label><div class="lockedModel">openrouter/free — free models only</div>
+<div class="row"><button id="orCheck">CHECK KEY</button><button id="orClear">CLEAR KEY</button></div>
+<p class="sub" id="orStatus">No key saved yet. Create one in OpenRouter Settings → Keys, then paste it here. StoryBlocks only ever calls the free router — it cannot spend your credits. <a href="https://openrouter.ai/docs/guides/routing/routers/free-router" target="_blank" rel="noopener">How the free router works</a>.</p>
+</div>
+<p class="sub" id="genStatus">Engine standing by.</p>
+<p class="sub" id="servedBy"></p>
+</div></div>
+<div class="panel"><div class="panelhead">ARCHIVE — SCENES UNLOCKED <span id="archiveCount">1 / 6</span></div><div class="panelbody"><div class="gallery" id="gallery"></div><p class="sub">Seal chapters to unlock scenes from the Jero Terminal world.</p></div></div>
 <div class="panel"><div class="panelhead">NODE IDENTITY / REGULA_CORE</div><div class="panelbody">
 <div class="meter"><span>NODE</span><b id="nodeId">—</b></div>
 <div class="meter"><span>FINGERPRINT</span><b id="nodeFp">—</b></div>
@@ -54,12 +111,6 @@ footer{padding:12px 16px;color:#5f8a6d;font-size:12px;border-top:1px solid #1d33
 <div class="row"><button id="saveIdentity">SAVE identity.dat</button><button id="loadIdentity">LOAD identity.dat</button></div>
 <div class="row"><button id="exportChain">EXPORT CHAIN</button><button id="importChain">IMPORT CHAIN</button></div>
 <input type="file" id="identityFile" accept=".dat,.json" hidden><input type="file" id="chainFile" accept=".json" hidden>
-</div></div>
-<div class="panel"><div class="panelhead">MYA ASSIST</div><div class="panelbody"><div id="assistList"></div><p class="sub">Mya watches the path and offers the next useful move.</p></div></div>
-<div class="panel"><div class="panelhead">GENERATOR</div><div class="panelbody">
-<label>MODE</label><select id="genMode"><option value="template">Template muse (offline, instant)</option><option value="webllm">Local Qwen2.5-3B (WebGPU, tap to load)</option><option value="openrouter">OpenRouter (your key, browser-direct)</option></select>
-<div id="orBox" hidden><label>OPENROUTER API KEY (stored only in this browser)</label><input id="orKey" type="password" autocomplete="off"><label>MODEL</label><input id="orModel"></div>
-<p class="sub" id="genStatus">Template muse ready — no network, no key.</p>
 </div></div>
 <div class="panel"><div class="panelhead">CETI FAMILY</div><div class="panelbody"><p class="sub">One identity, one ledger, every chamber:<br><a href="https://ceti.darknet.ca/plantlab/">CETI plantlab</a> · <a href="https://ceti.darknet.ca/jero-terminal/">Jero Terminal</a> · <a href="https://github.com/virtuehearts/ceti-homelab">ceti-homelab</a><br><br>Support Darknet.ca Labs — BTC: bc1pf694qwsg6xlm8c0wd6q2uec48fyv3ejd7h3e4vtpkgdmjjqs3mds68x0lz</p></div></div>
 </aside>
