@@ -1,4 +1,20 @@
 # Changelog
+## 2.2.5 — No more hangs, no more half-sentences
+
+- The hang after a few chapters: a wedged local engine could hang before
+  the first token, outside the stall watchdog's reach. create() is now
+  raced against the watchdog too; a stalled or interrupted engine is
+  recycled (unloaded and reloaded) instead of reused, and the engine is
+  proactively refreshed every four chapters. A UI safety timer recovers
+  the page no matter what.
+- Coherence: the prompt now carries the reader's decisions so far and a
+  paragraph-aligned story tail, and asks for short, distinct choices.
+  Sampling adds frequency/presence penalties against repetition.
+- Truncation: finish_reason is captured; a CHOICE line cut by the token
+  cap is dropped and repaired instead of sealed half-written, truncated
+  prose is trimmed to the last complete sentence, and near-duplicate
+  choices trigger the repair call. Token budget raised so choices fit.
+
 ## 2.2.4 — The data cassette
 
 - identity.dat loads in every encoding: the JSON cassette, a raw 32-byte

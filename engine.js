@@ -72,7 +72,7 @@ function saveSettings(s){save(K.settings,normalizeSettings(s))}
    spot on Pixel-class hardware), 3B on desktop-class machines. If a
    size does not fit, loading falls back to the next smaller size
    automatically instead of dying. */
-const LOCAL={state:'idle',progress:0,message:'Local Qwen standing by',engine:null,promise:null,modelId:null,size:null,attempts:[],lib:null};
+const LOCAL={state:'idle',progress:0,message:'Local Qwen standing by',engine:null,promise:null,modelId:null,size:null,attempts:[],lib:null,gens:0};
 function localStatus(){return{state:LOCAL.state,progress:LOCAL.progress,message:LOCAL.message,model:LOCAL.modelId||LOCAL_MODELS[pickLocalSize()],size:LOCAL.size||pickLocalSize(),attempts:LOCAL.attempts.slice()}}
 function setLocal(state,progress,message,onStatus){LOCAL.state=state;if(typeof progress==='number')LOCAL.progress=Math.min(1,Math.max(0,progress));if(message)LOCAL.message=message;if(onStatus)onStatus(localStatus())}
 async function loadLocal(onStatus){
@@ -118,7 +118,7 @@ async function loadLocal(onStatus){
   })();
   return LOCAL.promise;
 }
-function resetLocal(){LOCAL.engine=null;LOCAL.promise=null;LOCAL.modelId=null;LOCAL.size=null;LOCAL.attempts=[];LOCAL.state='idle';LOCAL.progress=0;LOCAL.message='Local Qwen standing by'}
+function resetLocal(){let lib=LOCAL.lib;try{LOCAL.engine&&LOCAL.engine.unload&&LOCAL.engine.unload()}catch(e){}LOCAL.engine=null;LOCAL.promise=null;LOCAL.modelId=null;LOCAL.size=null;LOCAL.attempts=[];LOCAL.gens=0;LOCAL.state='idle';LOCAL.progress=0;LOCAL.message='Local Qwen standing by';LOCAL.lib=lib}
 function preloadLocal(onStatus){return loadLocal(onStatus).catch(()=>null)}
 
 /* Streaming local generation: words appear as they are written, and a
@@ -136,18 +136,23 @@ async function streamLocal(engine,messages,temperature,maxTokens,hooks){
     if(Date.now()-lastToken>stallMs){try{engine.interruptGenerate&&engine.interruptGenerate()}catch(e){}rejectStall(new Error('Local Qwen stalled mid-chapter (no words for '+Math.round(stallMs/1000)+'s on this device). Press Generate to try again, or switch to the free router in Engine.'))}
     else if(Date.now()-started>300000){try{engine.interruptGenerate&&engine.interruptGenerate()}catch(e){}rejectStall(new Error('Local Qwen took over 5 minutes on this chapter. Press Generate to try again, or lower Pages per chapter.'))}
   },Math.max(50,Math.min(5000,stallMs/2)));
+  let finish=null;
   try{
-    let stream=await engine.chat.completions.create({messages,temperature,max_tokens:maxTokens,stream:true});
+    /* Race create() itself: a wedged engine hangs before the first token,
+       and the watchdog must be able to abandon that wait too. */
+    let stream=await Promise.race([engine.chat.completions.create({messages,temperature,max_tokens:maxTokens,stream:true,frequency_penalty:0.3,presence_penalty:0.2}),stallPromise]);
     let it=stream[Symbol.asyncIterator]();
     while(true){
       let r=await Promise.race([it.next(),stallPromise]);
       if(r.done)break;
       let chunk=r.value;
-      let d=chunk&&chunk.choices&&chunk.choices[0]&&chunk.choices[0].delta?chunk.choices[0].delta.content:'';
+      let ch=chunk&&chunk.choices&&chunk.choices[0]?chunk.choices[0]:null;
+      if(ch&&ch.finish_reason)finish=ch.finish_reason;
+      let d=ch&&ch.delta?ch.delta.content:'';
       if(d){text+=d;tokens++;lastToken=Date.now();if(onStream)onStream(text)}
     }
   }finally{if(timer)clearInterval(timer);if(watchdog)clearInterval(watchdog)}
-  return text;
+  return{text,finish};
 }
 /* ---------- one chat door for both engines ---------- */
 async function chat(messages,hooks,maxTokens){
@@ -157,19 +162,23 @@ async function chat(messages,hooks,maxTokens){
     if(!s.key)throw new Error('Paste your OpenRouter API key first — StoryBlocks runs it on the free router only ('+FREE_ROUTER+').');
     if(say)say('Asking the OpenRouter free router…');
     let res;
-    try{let ctl=new AbortController();let to=setTimeout(()=>ctl.abort(),120000);try{res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Authorization':'Bearer '+s.key,'Content-Type':'application/json','HTTP-Referer':'https://ceti.darknet.ca/storyblocks/','X-Title':'StoryBlocks CETI'},body:JSON.stringify({model:FREE_ROUTER,temperature:s.temperature,max_tokens:maxTokens||900,messages})})}finally{clearTimeout(to)}}
+    try{let ctl=new AbortController();let to=setTimeout(()=>ctl.abort(),120000);try{res=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Authorization':'Bearer '+s.key,'Content-Type':'application/json','HTTP-Referer':'https://ceti.darknet.ca/storyblocks/','X-Title':'StoryBlocks CETI'},body:JSON.stringify({model:FREE_ROUTER,temperature:s.temperature,max_tokens:maxTokens||900,frequency_penalty:0.3,presence_penalty:0.2,messages})})}finally{clearTimeout(to)}}
     catch(e){throw new Error(e&&e.name==='AbortError'?'OpenRouter took over 2 minutes — press Generate to try again.':'Could not reach OpenRouter: '+(e&&e.message?e.message:e))}
     let data=null;try{data=await res.json()}catch(e){}
     if(!res.ok)throw new Error((data&&data.error&&data.error.message)||('OpenRouter error '+res.status+(res.status===401?' — check the key':res.status===429?' — free-router rate limit, wait a minute':'')));
     let text=data&&data.choices&&data.choices[0]&&data.choices[0].message?data.choices[0].message.content:'';
     if(!text)throw new Error('The free router returned an empty reply — press Generate again.');
-    return{text,servedModel:(data&&data.model)||FREE_ROUTER,via:'openrouter'};
+    return{text,finish:(data.choices[0]&&data.choices[0].finish_reason)||null,servedModel:(data&&data.model)||FREE_ROUTER,via:'openrouter'};
   }
+  if(LOCAL.gens>=4)resetLocal(); /* fresh GPU state every few chapters: wedged engines hang on create() */
   let engine=await loadLocal(hooks&&hooks.local?hooks.local:null);
   if(say)say('Local Qwen is writing…');
-  let text=await streamLocal(engine,messages,s.temperature,maxTokens||900,hooks);
-  if(!text)throw new Error('Local Qwen returned an empty reply — press Generate again.');
-  return{text,servedModel:LOCAL.modelId||LOCAL_MODEL_ID,via:'local'};
+  let out;
+  try{out=await streamLocal(engine,messages,s.temperature,maxTokens||900,hooks)}
+  catch(e){resetLocal();throw e} /* a stalled/interrupted engine is recycled, never reused */
+  LOCAL.gens++;
+  if(!out.text)throw new Error('Local Qwen returned an empty reply — press Generate again.');
+  return{text:out.text,finish:out.finish,servedModel:LOCAL.modelId||LOCAL_MODEL_ID,via:'local'};
 }
 async function checkOpenRouterKey(){
   let s=settings();if(!s.key)throw new Error('No OpenRouter key saved in this browser yet.');
@@ -182,31 +191,60 @@ async function checkOpenRouterKey(){
 /* ---------- story generation ---------- */
 function buildMessages(st){
   let path=currentPath(st);
-  let prev=path.map(b=>b.content).join('\n\n').slice(-4000);
+  let prev=path.map(b=>b.content).join('\n\n');
+  if(prev.length>4000){prev=prev.slice(-4000);let cut=prev.indexOf('\n\n');if(cut>0&&cut<800)prev=prev.slice(cut+2)}
+  let decisions=path.filter(b=>b.chosen!==null&&b.chosen!==undefined).map(b=>b.choices[b.chosen]);
   let last=path[path.length-1];
   let user='Story title: "'+st.title+'"\nGenre: '+st.genre;
   if(st.style)user+='\nWriting style: '+st.style;
   if(st.plot)user+='\nPlot summary: '+st.plot;
   user+='\nPerspective: '+st.perspective+' person';
+  if(decisions.length)user+='\n\nDecisions the reader has made so far (the story must honour all of them):\n'+decisions.map((d,i)=>(i+1)+'. '+d).join('\n');
   if(prev)user+='\n\nStory so far:\n'+prev;
-  if(last&&last.chosen!==null&&last.chosen!==undefined)user+='\n\nThe reader chose: "'+last.choices[last.chosen]+'". Continue from that choice.';
+  if(last&&last.chosen!==null&&last.chosen!==undefined)user+='\n\nThe reader chose: "'+last.choices[last.chosen]+'". Continue from that choice and show its consequences.';
   else if(!path.length)user+='\n\nWrite the opening block.';
-  user+='\n\nWrite approximately '+st.pages+' page(s) of story prose. End at a moment of real decision. Then, as the final two lines of your reply, write exactly two distinct short choices for what happens next, each on its own line prefixed with "CHOICE: " (max 120 characters each). No preamble, no headings, no commentary outside the story.';
-  return[{role:'system',content:'You are the story engine inside StoryBlocks, a self-hosted branching-story game. You write vivid, concrete prose and always end with two CHOICE lines.'},{role:'user',content:user}];
+  user+='\n\nWrite approximately '+st.pages+' page(s) of story prose. Keep names, places and facts consistent with the story so far; do not repeat sentences from earlier chapters. End at a moment of real decision, with the prose finished before the choices begin. Then, as the final two lines of your reply, write exactly two choices for what happens next: each a short action (max 12 words), clearly different from the other, each on its own line prefixed with "CHOICE: ". No preamble, no headings, no commentary outside the story.';
+  return[{role:'system',content:'You are the story engine inside StoryBlocks, a self-hosted branching-story game. You write vivid, concrete prose, keep continuity with every earlier decision, and always end with two short, distinct CHOICE lines.'},{role:'user',content:user}];
 }
-function parseGen(text){let lines=String(text||'').split(/\n+/);let choices=[];let body=[];for(let l of lines){let m=l.match(/^\s*(?:[-*\d.)\s]*)?CHOICE:\s*(.+)/i);if(m&&choices.length<2)choices.push(m[1].trim().slice(0,120));else body.push(l)}return{content:body.join('\n').trim(),choices}}
+function parseGen(text,finish){
+  let lines=String(text||'').split(/\n+/);let choices=[];let body=[];
+  lines.forEach((l,i)=>{
+    let m=l.match(/^\s*(?:[-*\d.)\s]*)?CHOICE:\s*(.+)/i);
+    if(m&&choices.length<2){
+      let c=m[1].trim().slice(0,120);
+      /* a CHOICE line cut by the token cap is not a choice */
+      if(finish==='length'&&i===lines.length-1&&!/[.!?…]["'”’)]?$/.test(c))return;
+      choices.push(c);
+    }else body.push(l);
+  });
+  let content=body.join('\n').trim();
+  if(finish==='length'&&content&&!/[.!?…]["'”’)]?$/.test(content)){
+    let cut=Math.max(content.lastIndexOf('. '),content.lastIndexOf('! '),content.lastIndexOf('? '));
+    if(cut>0&&(content.length-cut)<240)content=content.slice(0,cut+1).trim();
+  }
+  return{content,choices};
+}
+function choicesDistinct(a,b){
+  let norm=x=>x.toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+  let x=norm(a),y=norm(b);
+  if(!x||!y||x===y)return false;
+  let shared=0;while(shared<Math.min(x.length,y.length)&&x[shared]===y[shared])shared++;
+  return shared<Math.min(x.length,y.length)*0.6;
+}
 async function generate(st,onStatus){
   let hooks={text:s=>{if(onStatus)onStatus(s)},local:st2=>{if(onStatus)onStatus(st2.message)},stream:t=>{if(onStatus&&onStatus.stream)onStatus.stream(t)}};
-  let budget=Math.min(1600,400+(st.pages||1)*260);
+  let budget=Math.min(2000,700+(st.pages||1)*300);
   let r=await chat(buildMessages(st),hooks,budget);
-  let out=parseGen(r.text);
+  let out=parseGen(r.text,r.finish);
   if(!out.content)throw new Error('The model returned no story text — press Generate again.');
+  if(out.choices.length===2&&!choicesDistinct(out.choices[0],out.choices[1]))out.choices=out.choices.slice(0,1);
   if(out.choices.length<2){
     if(onStatus)onStatus('Asking the model for two choices…');
     let tail=out.content.slice(-1200);
-    let r2=await chat([{role:'system',content:'You reply with exactly two lines and nothing else.'},{role:'user',content:'A story block ends like this:\n\n'+tail+'\n\nGive two distinct short choices for what happens next. Reply with exactly two lines, each prefixed with "CHOICE: " (max 120 characters each).'}],hooks,160);
-    let extra=parseGen(r2.text).choices;
-    for(let c of extra){if(out.choices.length<2&&!out.choices.includes(c))out.choices.push(c)}
+    let keep=out.choices[0]?('\nOne choice is already set: "'+out.choices[0]+'". Your choices must be clearly different from it.'):'';
+    let r2=await chat([{role:'system',content:'You reply with exactly two lines and nothing else.'},{role:'user',content:'A story block ends like this:\n\n'+tail+keep+'\n\nGive two distinct short choices for what happens next, each a short action of at most 12 words. Reply with exactly two lines, each prefixed with "CHOICE: ".'}],hooks,220);
+    let extra=parseGen(r2.text,r2.finish).choices;
+    for(let c of extra){if(out.choices.length<2&&out.choices.every(o=>choicesDistinct(o,c)))out.choices.push(c)}
     r={text:r.text,servedModel:r2.servedModel,via:r2.via};
   }
   if(out.choices.length<2)throw new Error('The model did not return two choices — press Generate again.');

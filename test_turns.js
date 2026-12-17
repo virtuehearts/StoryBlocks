@@ -57,7 +57,7 @@ const run = s => vm.runInContext(s, ctx);
   ctx.__fake = { chat: { completions: { create: async () => goodGen() } }, interruptGenerate() { this.stopped = true; } };
   let streamed = '';
   ctx.__hooks = { stream: t => { streamed = t; }, text: () => {} };
-  let text = await run("SB.streamLocal(__fake,[{role:'user',content:'x'}],.7,100,__hooks)");
+  let text = (await run("SB.streamLocal(__fake,[{role:'user',content:'x'}],.7,100,__hooks)")).text;
   assert.equal(text, 'The bell tolled twice.', 'stream assembles text');
   assert.equal(streamed, 'The bell tolled twice.', 'stream hook saw full text');
 
@@ -74,5 +74,50 @@ const run = s => vm.runInContext(s, ctx);
   assert.ok(stalled, 'stall watchdog aborts a hung generation');
   assert.ok(ctx.__stall.stopped, 'interruptGenerate called on stall');
 
-  console.log('PASS: 15-turn story loop (generate+choose+seal+verify), streaming assembly, stall watchdog');
+  // wedged create(): engine never returns a stream — watchdog must abandon the wait
+  ctx.__wedge = { chat: { completions: { create: () => new Promise(() => {}) } }, interruptGenerate() { this.stopped = true; } };
+  ctx.__hooks3 = { stallMs: 150, text: () => {} };
+  let wedged = false;
+  try { await run("SB.streamLocal(__wedge,[{role:'user',content:'x'}],.7,100,__hooks3)"); }
+  catch (e) { wedged = /stalled/.test(e.message); }
+  assert.ok(wedged, 'wedged create() is abandoned by the watchdog');
+
+  // finish_reason is captured
+  async function* finGen() {
+    yield { choices: [{ delta: { content: 'Cut off mid' }, finish_reason: 'length' }] };
+  }
+  ctx.__fin = { chat: { completions: { create: async () => finGen() } }, interruptGenerate() {} };
+  let fin = await run("SB.streamLocal(__fin,[{role:'user',content:'x'}],.7,100,__hooks)");
+  assert.equal(fin.finish, 'length', 'finish_reason captured');
+
+  // truncated CHOICE line is dropped, not sealed as a choice
+  ctx.__pgText = 'Prose ends here.\nCHOICE: Run to the lab\nCHOICE: Warn the peo';
+  let pg = run("SB.parseGen(__pgText,'length')");
+  assert.equal(pg.choices.length, 1, 'truncated choice dropped: ' + JSON.stringify(pg.choices));
+  ctx.__pgText2 = 'Prose ends here.\nCHOICE: Run to the lab\nCHOICE: Warn the people.';
+  let pg2 = run("SB.parseGen(__pgText2,'length')");
+  assert.equal(pg2.choices.length, 2, 'complete choices kept');
+  ctx.__pgText3 = 'First sentence complete. Second sentence runs on and on without any end at all here';
+  let pg3 = run("SB.parseGen(__pgText3,'length')");
+  assert.equal(pg3.content, 'First sentence complete.', 'truncated prose trimmed to last complete sentence');
+
+  // near-duplicate choices trigger the repair path (stubbed router sequence)
+  let calls = 0;
+  ctx.fetch = async (url, opts) => {
+    calls++;
+    const body = JSON.parse(opts.body);
+    const isRepair = body.messages[0].content.includes('exactly two lines');
+    const text = isRepair
+      ? 'CHOICE: Hide in the archive\nCHOICE: Signal the fleet'
+      : 'Elara reached the gate.\nCHOICE: Elara had to warn the people\nCHOICE: Elara had to warn the people of the city';
+    return { ok: true, status: 200, json: async () => ({ model: 'stub', choices: [{ message: { content: text }, finish_reason: 'stop' }] }) };
+  };
+  run("SB.saveSettings({mode:'openrouter',key:'test-key'})");
+  let st3 = run(`SB.createStory({title:'Dup Test',genre:'SF',style:'',plot:'Elara.',perspective:'third',pages:1})`);
+  let gen = await run(`SB.generate(SB.getStory('${st3.id}'),()=>{})`);
+  assert.equal(gen.choices.length, 2, 'two choices after repair');
+  assert.ok(!gen.choices[1].includes('warn the people of the city'), 'near-duplicate replaced: ' + JSON.stringify(gen.choices));
+  assert.ok(calls >= 2, 'repair call happened');
+
+  console.log('PASS: 15-turn story loop (generate+choose+seal+verify), streaming assembly, stall watchdog, wedged-create recovery, truncation + duplicate-choice repair');
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

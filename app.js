@@ -182,8 +182,11 @@ async function generateNext(){
   $('reader').append(live);live.scrollIntoView({behavior:'smooth',block:'end'});
   let onStatus=s=>{$('genStatus').textContent=s;renderEngineStatus()};
   onStatus.stream=t=>{let p=live.querySelector('.liveText');if(p)p.textContent=t.replace(/\n*CHOICE:[^\n]*/gi,'').trim()};
+  /* UI-level safety net: whatever the engine does, the page recovers */
+  let safety=setTimeout(()=>{if(busy){live.remove();busy=false;$('genBtn').disabled=false;$('genStatus').textContent='Generation timed out on this device — press Generate to try again.';logLine('[GEN] UI safety timeout');render()}},330000);
   try{
     let out=await SB.generate(st,onStatus);
+    clearTimeout(safety);
     live.remove();
     let path=SB.currentPath(st);let last=path[path.length-1];
     SB.addBlock(st,{parent:last?last.id:null,via:last&&last.chosen!==null&&last.chosen!==undefined?last.choices[last.chosen]:'',title:out.title,content:out.content,choices:out.choices});
@@ -193,6 +196,7 @@ async function generateNext(){
     busy=false;render();
     myaCustomSays('Sealed. '+out.title+' is on the chain — now the gates. Choose well; the choice seals too.');
   }catch(e){
+    clearTimeout(safety);
     live.remove();
     logLine('[GEN] '+e.message);$('genStatus').textContent=e.message;
     busy=false;render();myaCustomSays('That door did not open: '+e.message);
