@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/artwork/beta16_mya_banner.webp" alt="Mya at the JERO-NODE CORE terminal wall — the CETI family of experiments" width="960">
+</p>
+
 # StoryBlocks — CETI Edition
 
 **Darknet.ca Labs · A branching-story game in the Jero Terminal world · Every chapter sealed**
@@ -36,6 +40,17 @@ your browser, on your machine, under your control.
   She never chooses for you.
 - **Two gates, every chapter** — pick a choice and it seals; the
   path you chose is the story you export.
+
+## Screenshots
+
+Fresh from the live build (2026-12-16) — a story in progress, three
+chapters sealed, gates open:
+
+![The story desk — three sealed chapters, gates open (live build)](docs/screenshots/family-story.png)
+
+![Branch Map — every path you sealed (live build)](docs/screenshots/family-branchmap.png)
+
+![On a phone (live build)](docs/screenshots/family-phone.png)
 
 ## The engines
 
@@ -128,19 +143,51 @@ via MGPU. Seal chapters in the game to unlock them in the archive.
 | ![The archive hall](docs/artwork/archive-hall.webp) | ![The core](docs/artwork/the-core.webp) |
 | *The archive hall — sealed stories* | *The core — regula_core* |
 
-## The CETI family
+## Proof of work
 
-<img src="docs/artwork/ceti-family.webp" width="420" alt="Mya at the JERO-NODE CORE — one core reflected in every chamber">
+Verified numbers, each with its evidence in this repo or live:
 
-*Mya at the JERO-NODE CORE: one core, reflected in every chamber. The mirrors check each other.*
+- **15-turn playtest PASS** — `node test_turns.js` runs fifteen
+  generate → choose → seal turns: 30 blocks sealed, branch map
+  charted, chain verifies; the same file tests streaming assembly
+  and the 60-second stall watchdog. ([test_turns.js](test_turns.js))
+- **Engine tests PASS** — `node test_engine.js`: identity, genesis,
+  sealing, choice path, tamper rejection, free-router lock,
+  proof-bundle round-trip, checkpoint pruning. ([test_engine.js](test_engine.js))
+- **Paged UI, no hangs** — Story / Branch Map / Missions / Archive /
+  Engine / Node as separate pages (v2.2.1); streaming local
+  generation with a 60 s stall watchdog and a 5-minute chapter cap
+  (v2.2.2); type-your-own-decision sealing (v2.2.3).
+  ([CHANGELOG](CHANGELOG.md))
+- **Release line** — v2.2.3 "Your decision, your words" is current;
+  a real-GPU phone run is confirmed working. ([releases](https://github.com/virtuehearts/StoryBlocks/releases))
 
-One identity format, one ledger format, every release linked:
+## The CETI family of experiments
 
-- [CETI plantlab](https://ceti.darknet.ca/plantlab/) — the greenhouse
-  custodian simulation ([ceti-homelab](https://github.com/virtuehearts/ceti-homelab))
-- [Jero Terminal](https://ceti.darknet.ca/jero-terminal/) — the
-  terminal RPG ([repo](https://github.com/virtuehearts/jero-terminal))
-- StoryBlocks — this chamber: stories, sealed
+<p align="center">
+  <img src="docs/artwork/ceti-family.webp" alt="Mya before the infinite mirrors at the JERO-NODE CORE — the CETI family" width="720">
+</p>
+
+<p align="center"><em>The CETI family — Mya before the infinite mirrors at the JERO-NODE CORE. Artwork produced with a custom model via MGPU.</em></p>
+
+CETI is built by **darknet.ca labs** — the lab behind darknet.ca, running since 2002. The lab's home is **[darknet.ca](https://darknet.ca)** (and **[labs.darknet.ca](https://labs.darknet.ca)**), and CETI lives at **[ceti.darknet.ca](https://ceti.darknet.ca)** — the CETI page, the [donate page](https://ceti.darknet.ca/donate.html), and the [infrastructure page](https://ceti.darknet.ca/infrastructure).
+
+One substrate runs through the whole family: **regula_core** — a secp256k1 node identity (`identity.dat`) and a signed, hash-chained ledger with 64-block checkpoints. The same identity and ledger format carries across every chamber below, so a story sealed in one verifies in another.
+
+- **[ceti-node](https://github.com/virtuehearts/ceti-node)** — the sovereign local-first agent node: Hub, Mya agent, Community chain, discovery network, and the CETI code engineering console.
+- **[Jero Terminal](https://github.com/virtuehearts/jero-terminal)** · [play it](https://ceti.darknet.ca/jero-terminal/) — a 14-day-locked terminal story where Mya guides Jero through five endings; every run seals on regula_core.
+- **[StoryBlocks](https://github.com/virtuehearts/StoryBlocks)** (this repo) · [open it](https://ceti.darknet.ca/storyblocks/) — a self-hosted story engine that seals every story block on the same signed ledger, with a branch map of your choices.
+- **[ceti-homelab / plantlab](https://github.com/virtuehearts/ceti-homelab)** · [visit the greenhouse](https://ceti.darknet.ca/plantlab/) — Mission CETI: Keeping Jero's Plants Alive — a living greenhouse simulation with a visual-novel custodian and a proof-of-work page.
+- **[Mya04](https://github.com/virtuehearts/Mya04)** · [try the demo](https://ceti.darknet.ca/mya04/) — the SICHI browser agent: a 1,364-pattern AIML archive with local Qwen + LoRAs, running entirely in your browser.
+- **[Labs](https://labs.darknet.ca)** — the CETI family showcase: the four chambers, the artwork, and a live regula_core terminal demo.
+- **[Reiki](https://reiki.darknet.ca)** — a healing-room visual novel where Mya receives a five-chapter session, sealed on regula_core; the real Toronto practice is linked from its footer.
+- **[ceti.darknet.ca](https://ceti.darknet.ca)** · [ceti-node page](https://ceti.darknet.ca/ceti-node/) · [donate](https://ceti.darknet.ca/donate.html) — the hub for the whole family, and how to support it (money, hardware, compute, time).
+
+- **Web:** [darknet.ca](https://darknet.ca) · [labs.darknet.ca](https://labs.darknet.ca) · [ceti.darknet.ca](https://ceti.darknet.ca)
+- **X:** the original handle is [@darknet_ca](https://x.com/darknet_ca) (since 2008); the new one is [@virtue_hearts](https://x.com/virtue_hearts)
+- **Email:** admin@darknet.ca — for joining the team, sponsoring, donating hardware or cloud, beta testing, or anything else
+
+Own the machine, own the data, own the mind. Sovereign AI, from Canada, on your own iron. Welcome to the network.
 
 ## Support
 
