@@ -129,18 +129,37 @@ function deriveIdentity(secret,prefix,created){
  const pub=pubFromSecret(secret),h160=hash160(pub),h160hex=hex(h160);
  const pfx=(prefix||'CETI').toUpperCase().slice(0,12);
  const fp12=h160hex.slice(0,12).toUpperCase();
+ /* HiveMind/ceti-node naming for the same key: sha256(compressed pubkey) */
+ const comp=cat(u8([(pub[64]&1)?3:2]),pub.slice(1,33));
+ const hh=hex(sha256(comp));
  return{secret,public:pub,public_hex:hex(pub),node_id:'jn1'+h160hex,prefix:pfx,
   fingerprint:pfx+'-'+fp12.slice(0,4)+'-'+fp12.slice(4,8)+'-'+fp12.slice(8,12),
+  hive_id:'node-'+hh.slice(0,12),
+  hive_fingerprint:'NODE-'+hh.slice(0,16).toUpperCase().match(/.{1,4}/g).join('-'),
   created:created||new Date().toISOString()};
 }
-function identityDict(id){return{scheme:SCHEME,secret:hex(id.secret),public:id.public_hex,node_id:id.node_id,prefix:id.prefix,fingerprint:id.fingerprint,created:id.created}}
+function identityDict(id){return{scheme:SCHEME,secret:hex(id.secret),public:id.public_hex,node_id:id.node_id,prefix:id.prefix,fingerprint:id.fingerprint,hive_id:id.hive_id,hive_fingerprint:id.hive_fingerprint,created:id.created}}
 function identityFromDict(d){
  if(!d||typeof d.secret!=='string')throw new Error('identity.dat: missing secret');
  const secret=unhex(d.secret);if(secret.length!==32)throw new Error('identity.dat: secret must be 32 bytes');
  const id=deriveIdentity(secret,d.prefix,d.created);
  if(d.public&&d.public!==id.public_hex)throw new Error('identity.dat: public key does not match secret');
  if(d.node_id&&d.node_id!==id.node_id)throw new Error('identity.dat: node_id does not match secret');
+ if(d.hive_id&&d.hive_id!==id.hive_id)throw new Error('identity.dat: hive_id does not match secret');
  return id;
+}
+/* One cassette, every chamber: accept the JSON cassette, a raw 32-byte
+   secret (HiveMind native identity.dat), or a 64-char hex secret. */
+function identityFromCassette(input){
+ let bytes=null;
+ if(input instanceof ArrayBuffer)bytes=new Uint8Array(input);
+ else if(ArrayBuffer.isView(input))bytes=new Uint8Array(input.buffer,input.byteOffset,input.byteLength);
+ if(bytes&&bytes.length===32)return deriveIdentity(bytes.slice());
+ const text=bytes?new TextDecoder().decode(bytes):String(input);
+ const t=text.trim();
+ if(/^[0-9a-fA-F]{64}$/.test(t))return deriveIdentity(unhex(t));
+ let d;try{d=JSON.parse(t)}catch(e){throw new Error('identity.dat: not a cassette (expected JSON, raw 32-byte secret, or hex secret)')}
+ return identityFromDict(d);
 }
 function newIdentity(){while(true){const s=crypto.getRandomValues(new Uint8Array(32));const d=b2i(s);if(d>=1n&&d<N)return deriveIdentity(s)}}
 function signPayload(id,payloadBytes){return hex(ecdsaSign(id.secret,sha256d(payloadBytes)))}
@@ -188,6 +207,6 @@ function verifyChain(blocks,id,basePrev){
 const CHAIN_WINDOW=64;
 function prune(blocks,base){while(blocks.length>CHAIN_WINDOW){const b=blocks.shift();base.height++;base.hash=b.block_hash}return base}
 function genesisBlock(id,sim){return makeBlock(id,{kind:'genesis',genesis:GENESIS_TAG,node_id:id.node_id,fingerprint:id.fingerprint,sim},GENESIS_PREV)}
-return{newIdentity,identityFromDict,identityDict,btcAddress,makeBlock,verifyChain,genesisBlock,prune,CHAIN_WINDOW,GENESIS_PREV,GENESIS_TAG,sha256d,hex,unhex,te};
+return{newIdentity,identityFromDict,identityFromCassette,identityDict,btcAddress,makeBlock,verifyChain,genesisBlock,prune,CHAIN_WINDOW,GENESIS_PREV,GENESIS_TAG,sha256d,hex,unhex,te,signPayload,ecdsaVerify};
 })();
 if(typeof module!=='undefined')module.exports=RC;

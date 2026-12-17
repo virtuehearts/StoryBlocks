@@ -1,4 +1,12 @@
 # Changelog
+## 2.2.4 — The data cassette
+
+- identity.dat loads in every encoding: the JSON cassette, a raw 32-byte
+  secret (HiveMind native), or a hex secret. Both names for the key
+  (jn1/CETI and node-/NODE) are derived and shown.
+- Proven 2026-12-17: 30 cross-chamber checks — one cassette, every
+  chamber; signatures cross-verify; tampered cassettes rejected.
+
 ## 2.2.3 — Your decision, your words
 
 - **Write your own decision**: at every block, take one of the model's two gates — or type your own decision, up to 280 characters. It seals to the chain like any choice (`choice_added` + `choice` blocks) and the next chapter is generated from your words.
